@@ -80,6 +80,9 @@ Supabase → SQL Editor → run `supabase/migrations/0005_plan_and_limits.sql`. 
 
 Not yet handled: discussion/lab sections (only the lecture/seminar time is checked), and sections whose times are TBA (they never count as conflicts).
 
+### Keeping the catalog fresh (and Supabase awake)
+`.github/workflows/sync-catalog.yml` re-runs `npm run sync-catalog -- --upload` every 3 days. Besides picking up newly published class times, this keeps the free Supabase project from pausing after 7 days of inactivity. Add repository secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (GitHub → Settings → Secrets and variables → Actions), then run it once from the Actions tab. Prerequisite rules are not re-parsed automatically: if a course's prerequisite text changes, it shows as "check prerequisites" until you run `npm run parse-prereqs -- --upload`.
+
 **Offline development:** after `npm run sync-catalog` (without `--upload`), set `CATALOG_SOURCE=local` and `DEV_SKIP_AUTH=true` in `.env.local` to browse the catalog with `npm run dev` without Supabase. Both settings are ignored in production builds (`DEV_SKIP_AUTH` only works under `npm run dev`).
 
 ### 8. Vercel (free hosting)

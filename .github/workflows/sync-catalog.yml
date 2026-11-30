@@ -1,0 +1,30 @@
+# Re-syncs the ExploreCourses catalog into Supabase every 3 days.
+# This keeps class times up to date AND keeps the free Supabase project from being
+# paused for inactivity (free projects pause after ~7 days without activity).
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL         e.g. https://ujwwglisrbqoxqmbdfyr.supabase.co
+#   SUPABASE_SECRET_KEY  Supabase → Project Settings → API Keys → Secret key
+name: Sync catalog
+
+on:
+  schedule:
+    - cron: "17 10 */3 * *" # every 3 days at 10:17 UTC
+  workflow_dispatch: # allows running it by hand from the Actions tab
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download catalog and upload to Supabase
+        run: npm run sync-catalog -- --upload
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
