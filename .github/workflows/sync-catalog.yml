@@ -28,3 +28,13 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      # If ExploreCourses is down, the sync fails; still touch Supabase so it doesn't pause.
+      - name: Keep Supabase active
+        if: always()
+        run: |
+          curl -sS --fail -o /dev/null -w "Supabase responded %{http_code}\n" \
+            "$SUPABASE_URL/rest/v1/courses?select=id&limit=1" \
+            -H "apikey: $SUPABASE_SECRET_KEY" -H "Authorization: Bearer $SUPABASE_SECRET_KEY"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
