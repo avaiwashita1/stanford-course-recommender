@@ -60,6 +60,12 @@ describe("computeProgress", () => {
     expect(section(p, "depth").warnings).toContain("Track Requirement C courses must all come from one concentration.");
   });
 
+  it("explains the TiS year rule instead of asking for a petition", () => {
+    const p = computeProgress(SHEETS.ai, [entry("PHIL 2")], { placements: { "PHIL 2": "tis.1" } }, { TIS: new Set(["CS 182"]) });
+    const tis = p.sections.find((s) => s.section.id === "tis")!.slots[0];
+    expect(tis.warnings).toEqual(["PHIL 2 isn't on the 2026-27 TiS list. It still counts if it was on the TiS list the year you took it."]);
+  });
+
   it("allows one humanities replacement, warns about a second", () => {
     const h = (id: string) => entry(`custom:${id}`, { courseId: null, status: "custom", tag: "humanities", label: id });
     const p = computeProgress(SHEETS.theory, [h("a"), h("b")], { placements: { "custom:a": "th.e1", "custom:b": "th.e2" } });

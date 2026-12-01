@@ -88,7 +88,11 @@ export function computeProgress(
           w.push("CS 195 counts for at most 4 units.");
         }
         if (p?.how === "pinned" && e.status !== "custom" && !slotAccepts(slot, e, lists)) {
-          w.push(`${e.courseId} isn't on the approved list for this slot. You'll need an approved petition for it to count.`);
+          w.push(
+            slot.list === "TIS"
+              ? `${e.courseId} isn't on the 2026-27 TiS list. It still counts if it was on the TiS list the year you took it.`
+              : `${e.courseId} isn't on the approved list for this slot. You'll need an approved petition for it to count.`,
+          );
         }
         if (e.status === "custom" && e.tag === "humanities" && !slot.humanitiesAllowed) {
           w.push("A Humanities replacement can only replace a track elective.");

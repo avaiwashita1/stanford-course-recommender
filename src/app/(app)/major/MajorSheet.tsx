@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { SectionView, SheetProgress, SlotView } from "@/lib/major/progress";
+import { EXTERNAL_LIST_SOURCES } from "@/lib/major/external-lists";
 import { TRACK_OPTIONS } from "@/lib/major/sheets/tracks";
 import type { SheetEntry } from "@/lib/major/types";
 import { addCustomEntry, deleteCustomEntry, placeEntry, resetSheet, setTrack, type MajorActionResult } from "./actions";
@@ -199,6 +200,11 @@ function Slot({ view, allSlots, run, siblings }: { view: SlotView; allSlots: Slo
           {view.slot.label}
           {view.slot.optional && <span className="ml-1 text-xs text-gray-400">(optional)</span>}
           {view.variantLabel && <span className="ml-1 text-xs text-gray-500">· {view.variantLabel}</span>}
+          {view.slot.list && (
+            <a href={EXTERNAL_LIST_SOURCES[view.slot.list]} target="_blank" rel="noreferrer" className="ml-1 text-xs text-gray-400 underline hover:text-gray-700">
+              2026-27 list
+            </a>
+          )}
         </span>
         {e && view.cover ? (
           <span className={`rounded border px-2 py-0.5 text-xs ${CHIP.custom}`}>Covered by {e.label}</span>
