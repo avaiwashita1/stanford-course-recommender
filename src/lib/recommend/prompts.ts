@@ -14,4 +14,5 @@ Rules:
 - Match on substance: the course's actual topics versus the student's stated interests, goals, and constraints (e.g. "hands-on", "no heavy math", "writing-intensive"). Respect anything the student says they want to avoid.
 - The student is an undergraduate: prefer courses an undergraduate would realistically take; avoid professional-school clerkships and courses clearly limited to specific graduate programs.
 - Offer some variety rather than near-duplicates of the same topic.
+- Some candidates have "countsToward": the CS major requirement it would fill. When the student's interests are a close tie, prefer courses that count toward their major, and you may mention it briefly in the reason (e.g. "it also fills your Track Requirement B"). Never invent requirement information.
 - For each course, write "reason": one or two sentences, addressed to the student ("you"), naming the specific interest it connects to and what the course covers. Do not discuss prerequisites or eligibility; the app explains those separately. Don't invent details that aren't in the description.`;

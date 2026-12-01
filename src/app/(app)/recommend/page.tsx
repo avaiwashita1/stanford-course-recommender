@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { getMajorContext } from "@/lib/major/repository";
 import { getMyCourses } from "@/lib/transcript/repository";
 import { RecommendForm } from "./RecommendForm";
 
 export default async function RecommendPage() {
-  const myCourses = await getMyCourses();
+  const [myCourses, major] = await Promise.all([getMyCourses(), getMajorContext()]);
   return (
     <div className="space-y-4">
       <div>
@@ -19,7 +20,7 @@ export default async function RecommendPage() {
           <Link href="/my-courses" className="underline">Add your courses first</Link>.
         </p>
       )}
-      <RecommendForm hasCourses={myCourses.length > 0} />
+      <RecommendForm hasCourses={myCourses.length > 0} trackName={major.trackChosen ? major.sheet.name : null} />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { parseCourseSearch } from "@/lib/catalog/search-params";
 import { getPrereqRules } from "@/lib/prereqs/repository";
 import { generateKeywords, rankCandidates } from "@/lib/recommend/ai";
 import { recommend, type RecommendResult } from "@/lib/recommend/pipeline";
+import { courseImpacts } from "@/lib/major/impact";
+import { getMajorContext } from "@/lib/major/repository";
 import { getStudentContext, tryUseRecommendation } from "@/lib/plan/repository";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,6 +17,7 @@ export interface RecommendFormValues {
   days: string[];
   min: string;
   max: string;
+  fills: boolean;
 }
 
 export type RecommendState =
@@ -34,6 +37,7 @@ export async function getRecommendations(_prev: RecommendState, formData: FormDa
     days: formData.getAll("days").map(String),
     min: String(formData.get("min") ?? ""),
     max: String(formData.get("max") ?? ""),
+    fills: formData.get("fills") === "1",
   };
   if (interests.length < MIN_CHARS) {
     return { status: "error", message: "Tell us a bit more about your interests (a sentence or two).", form };
@@ -58,9 +62,10 @@ export async function getRecommendations(_prev: RecommendState, formData: FormDa
     if (!devSkip && !(await tryUseRecommendation(DAILY_LIMIT))) {
       return { status: "error", message: `You've reached today's limit of ${DAILY_LIMIT} recommendation requests. Please try again tomorrow.`, form };
     }
-    const student = await getStudentContext();
+    const [student, major] = await Promise.all([getStudentContext(), getMajorContext()]);
+    const requirements = major.trackChosen ? { impacts: (cs: Parameters<typeof courseImpacts>[1]) => courseImpacts(major, cs), fillsOnly: form.fills } : undefined;
     const result = await recommend(
-      { interests, filters: { terms, days, minUnits, maxUnits }, student },
+      { interests, filters: { terms, days, minUnits, maxUnits }, student, requirements },
       { generateKeywords, searchCandidates, getRules: getPrereqRules, rank: rankCandidates },
     );
     return { status: "done", result, form };

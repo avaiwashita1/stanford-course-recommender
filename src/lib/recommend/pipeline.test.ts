@@ -46,6 +46,19 @@ describe("recommend", () => {
     expect(result.recommendations).toEqual([]);
     expect(d.rank).not.toHaveBeenCalled();
   });
+
+  it("can keep only courses that count toward the major, and tells the AI where they count", async () => {
+    const d = deps({ rank: vi.fn(async () => [{ courseId: "CS 229", reason: "ML." }]) });
+    const impacts = vi.fn(() => new Map([["CS 229", { slotLabel: "Track Requirement B", sectionTitle: "Depth", fillsRequired: true, helps: true }]]));
+    const result = await recommend(
+      { interests: "ML", filters: {}, student: { completed: new Set(["CS 107"]), planned: [] }, requirements: { impacts, fillsOnly: true } },
+      d,
+    );
+    const sent = (d.rank as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(sent.map((c: { courseId: string }) => c.courseId)).toEqual(["CS 229"]); // CS 111 and CS 106B don't count
+    expect(sent[0].countsToward).toBe("Track Requirement B (Depth)");
+    expect(result.recommendations[0].impact?.slotLabel).toBe("Track Requirement B");
+  });
 });
 
 describe("cleanKeywords", () => {

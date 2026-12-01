@@ -8,9 +8,9 @@ import { getRecommendations, type RecommendState } from "./actions";
 const WEEKDAYS = DAYS.slice(0, 5);
 const UNIT_OPTIONS = [1, 2, 3, 4, 5];
 
-export function RecommendForm({ hasCourses }: { hasCourses: boolean }) {
+export function RecommendForm({ hasCourses, trackName }: { hasCourses: boolean; trackName: string | null }) {
   const [state, action, pending] = useActionState<RecommendState, FormData>(getRecommendations, { status: "idle" });
-  const form = state.status === "idle" ? { interests: "", terms: [], days: [], min: "", max: "" } : state.form;
+  const form = state.status === "idle" ? { interests: "", terms: [], days: [], min: "", max: "", fills: false } : state.form;
 
   return (
     <div className="space-y-5">
@@ -68,6 +68,13 @@ export function RecommendForm({ hasCourses }: { hasCourses: boolean }) {
           </fieldset>
         </div>
 
+        {trackName && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="fills" value="1" defaultChecked={form.fills} />
+            Only courses that count toward my remaining CS requirements ({trackName} track)
+          </label>
+        )}
+
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
@@ -100,7 +107,7 @@ export function RecommendForm({ hasCourses }: { hasCourses: boolean }) {
             </p>
           )}
           {state.result.recommendations.map((r) => (
-            <CourseCard key={r.course.id} annotated={r} showEligibility={hasCourses} reason={r.reason} />
+            <CourseCard key={r.course.id} annotated={r} showEligibility={hasCourses} reason={r.reason} impact={r.impact} />
           ))}
         </section>
       )}

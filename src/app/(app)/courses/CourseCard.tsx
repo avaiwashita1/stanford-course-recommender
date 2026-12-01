@@ -1,4 +1,5 @@
 import { formatUnits, scheduleSummary } from "@/lib/catalog/format";
+import type { Impact } from "@/lib/major/impact";
 import type { AnnotatedCourse } from "@/lib/prereqs/annotate";
 import { AddToPlan } from "../plan/AddToPlan";
 
@@ -14,11 +15,14 @@ export function CourseCard({
   annotated,
   showEligibility,
   reason,
+  impact,
 }: {
   annotated: AnnotatedCourse;
   showEligibility: boolean;
   /** AI explanation of why this course matches the student's interests. */
   reason?: string;
+  /** Where this course would count on the student's CS program sheet. */
+  impact?: Impact | null;
 }) {
   const { course } = annotated;
   const schedule = scheduleSummary(course);
@@ -41,6 +45,20 @@ export function CourseCard({
         <p className="rounded-md bg-[#8C1515]/5 px-3 py-2 text-sm text-gray-800">
           <span className="font-medium text-[#8C1515]">Why it fits: </span>
           {reason}
+        </p>
+      )}
+
+      {impact && !annotated.alreadyTaken && !annotated.plannedTerm && (
+        <p className="text-sm">
+          <span
+            className={`mr-2 rounded px-1.5 py-0.5 text-xs font-medium ${impact.helps ? "bg-purple-100 text-purple-900" : "bg-gray-100 text-gray-600"}`}
+          >
+            {impact.helps ? "Counts toward your major" : "Extra for your major"}
+          </span>
+          <span className="text-gray-700">
+            {impact.slotLabel} · {impact.sectionTitle}
+            {!impact.helps && " (that section is already full)"}
+          </span>
         </p>
       )}
 

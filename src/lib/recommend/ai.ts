@@ -16,6 +16,8 @@ export interface RankCandidate {
   units: string;
   quarters: string[];
   description: string;
+  /** Where it would count on the student's CS program sheet, e.g. "Track Requirement B (Depth)". */
+  countsToward?: string;
 }
 
 export type Ranked = z.infer<typeof RankSchema>["recommendations"];

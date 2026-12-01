@@ -96,6 +96,8 @@ Supabase → SQL Editor → run `supabase/migrations/0006_major_progress.sql`. T
 
 The **My major** tab is a digital, editable version of the 2026-2027 CS program sheets (all nine tracks, `src/lib/major/sheets/`). Code places courses into slots automatically (`src/lib/major/assign.ts`: max matching, no double counting, track rules like "two different areas" and "one concentration"), and `progress.ts` computes per-section progress and warnings. Students can switch tracks, drag/move/remove courses, and add AP/transfer/petition/humanities credit; edits are saved in `major_progress`. Planned courses are shown in blue and counted separately.
 
+Search and recommendations show where a course would count ("Counts toward your major: Track Requirement B · Depth") and can be filtered to courses that fill remaining requirements. `src/lib/major/impact.ts` answers this by simulating adding the course to the student's sheet with the same engine, so track rules and no-double-counting always apply. The AI ranking step sees this as `countsToward` and may mention it.
+
 The TiS, SoE Science and Engineering Fundamentals lists come from ughb.stanford.edu (2026-27 editions) and live in `src/lib/major/external-lists.ts`, with their source URLs. Update them each academic year.
 
 **Offline development:** after `npm run sync-catalog` (without `--upload`), set `CATALOG_SOURCE=local` and `DEV_SKIP_AUTH=true` in `.env.local` to browse the catalog with `npm run dev` without Supabase. Both settings are ignored in production builds (`DEV_SKIP_AUTH` only works under `npm run dev`).

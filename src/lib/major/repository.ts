@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMyCourses } from "@/lib/transcript/repository";
 import { buildEntries } from "./entries";
 import { EXTERNAL_LISTS } from "./external-lists";
+import type { MajorContext } from "./impact";
 import { computeProgress, type SheetProgress } from "./progress";
 import { SHEETS } from "./sheets/tracks";
 import type { CustomEntry, TrackId } from "./types";
@@ -50,8 +51,8 @@ export async function saveMajorSettings(settings: MajorSettings): Promise<void> 
   if (error) throw new Error(error.message);
 }
 
-/** Everything needed to draw the program sheet for the student's current (or given) track. */
-export async function getMajorProgress(trackOverride?: TrackId): Promise<{ settings: MajorSettings & { saved: boolean }; progress: SheetProgress; hasCourses: boolean }> {
+/** The student's sheet, entries and edits: what requirement checks and badges need. */
+export async function getMajorContext(): Promise<MajorContext & { hasCourses: boolean; settings: MajorSettings & { saved: boolean } }> {
   const [settings, myCourses, planned] = await Promise.all([getMajorSettings(), getMyCourses(), getMyPlan()]);
   const ids = [...new Set([...myCourses.map((c) => c.courseId), ...planned.map((p) => p.courseId)])];
   const catalog = await getCoursesByIds(ids);
@@ -62,6 +63,19 @@ export async function getMajorProgress(trackOverride?: TrackId): Promise<{ setti
     custom: settings.customEntries,
     placements: settings.placements,
   });
-  const track = trackOverride ?? settings.track;
-  return { settings, progress: computeProgress(SHEETS[track], entries, overrides, EXTERNAL_LISTS), hasCourses: myCourses.length > 0 };
+  return {
+    sheet: SHEETS[settings.track],
+    entries,
+    overrides,
+    lists: EXTERNAL_LISTS,
+    trackChosen: settings.saved,
+    hasCourses: myCourses.length > 0,
+    settings,
+  };
+}
+
+/** Everything needed to draw the program sheet for the student's current track. */
+export async function getMajorProgress(): Promise<{ settings: MajorSettings & { saved: boolean }; progress: SheetProgress; hasCourses: boolean }> {
+  const ctx = await getMajorContext();
+  return { settings: ctx.settings, progress: computeProgress(ctx.sheet, ctx.entries, ctx.overrides, ctx.lists), hasCourses: ctx.hasCourses };
 }

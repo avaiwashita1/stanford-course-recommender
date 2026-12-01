@@ -6,6 +6,8 @@ export interface CourseSearch extends CourseFilters {
   q: string;
   /** Hide courses already taken or with missing prerequisites. */
   canTakeOnly: boolean;
+  /** Only courses that count toward the student's remaining CS requirements. */
+  fillsOnly?: boolean;
 }
 
 type Params = Record<string, string | string[] | undefined>;
@@ -28,6 +30,7 @@ export function parseCourseSearch(params: Params): CourseSearch {
     minUnits: num(params.min),
     maxUnits: num(params.max),
     canTakeOnly: list(params.canTake)[0] === "1",
+    fillsOnly: list(params.fills)[0] === "1",
   };
 }
 

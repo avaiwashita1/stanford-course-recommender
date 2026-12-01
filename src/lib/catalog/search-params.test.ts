@@ -5,7 +5,7 @@ describe("parseCourseSearch", () => {
   it("parses all fields", () => {
     expect(
       parseCourseSearch({ q: " machine learning ", term: ["Winter", "Spring"], days: ["Tue", "Thu"], min: "3", max: "4" }),
-    ).toEqual({ q: "machine learning", terms: ["Winter", "Spring"], days: ["Tue", "Thu"], minUnits: 3, maxUnits: 4, canTakeOnly: false });
+    ).toEqual({ q: "machine learning", terms: ["Winter", "Spring"], days: ["Tue", "Thu"], minUnits: 3, maxUnits: 4, canTakeOnly: false, fillsOnly: false });
     expect(parseCourseSearch({ canTake: "1" }).canTakeOnly).toBe(true);
   });
   it("ignores invalid values", () => {
@@ -16,6 +16,7 @@ describe("parseCourseSearch", () => {
       minUnits: undefined,
       maxUnits: undefined,
       canTakeOnly: false,
+      fillsOnly: false,
     });
   });
   it("detects empty searches", () => {

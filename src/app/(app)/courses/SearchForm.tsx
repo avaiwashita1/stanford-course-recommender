@@ -1,12 +1,13 @@
 // A plain GET form: submitting it updates the URL (?q=...&days=...), which the page reads.
 // No client JavaScript needed, and searches are shareable/bookmarkable.
+import Link from "next/link";
 import { DAYS, TERMS } from "@/lib/catalog/types";
 import type { CourseSearch } from "@/lib/catalog/search-params";
 
 const WEEKDAYS = DAYS.slice(0, 5);
 const UNIT_OPTIONS = [1, 2, 3, 4, 5];
 
-export function SearchForm({ search }: { search: CourseSearch }) {
+export function SearchForm({ search, trackName }: { search: CourseSearch; trackName: string | null }) {
   return (
     <form method="get" className="space-y-4 rounded-xl border border-gray-200 bg-white p-4">
       <div className="flex gap-2">
@@ -25,6 +26,17 @@ export function SearchForm({ search }: { search: CourseSearch }) {
         <input type="checkbox" name="canTake" value="1" defaultChecked={search.canTakeOnly} />
         Only courses I can take (hide ones I&apos;ve taken or planned, am missing prerequisites for, or that clash with my plan)
       </label>
+
+      {trackName ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="fills" value="1" defaultChecked={search.fillsOnly} />
+          Only courses that count toward my remaining CS requirements ({trackName} track)
+        </label>
+      ) : (
+        <p className="text-xs text-gray-500">
+          Pick your track on <Link href="/major" className="underline">My major</Link> to see which requirements each course counts toward.
+        </p>
+      )}
 
       <div className="grid gap-4 text-sm sm:grid-cols-3">
         <fieldset>

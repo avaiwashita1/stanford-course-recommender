@@ -5,8 +5,9 @@
 //    AI Track B as (AI Methods, NLP), (AI Methods, Vision), ... and each variant is tried.
 // 3. For each variant, a maximum bipartite matching (Kuhn's algorithm) fills required slots
 //    first, hardest-to-fill first, preferring completed courses over planned ones.
-// 4. The variant that fills the most required slots (then most slots, then most completed
-//    courses) wins. No course is ever used twice ("no double counting").
+// 4. The variant that fills the most required slots wins; ties go to the one that fills more of the
+//    scarce rule-based slots (e.g. Track B "different areas"), keeping flexible slots open for later,
+//    then more slots overall, then more completed courses. No course is ever used twice.
 import { codeMatches } from "./matchers";
 import type { ExternalList, GroupRule, Matcher, Overrides, SheetDef, SheetEntry, SlotDef } from "./types";
 
@@ -160,15 +161,16 @@ export function assignCourses(
     };
     for (const s of order) tryAssign(s.id, new Set());
 
-    let requiredFilled = 0, filled = 0, done = 0;
+    let requiredFilled = 0, filled = 0, done = 0, grouped = 0;
     for (const s of openSlots) {
       const e = entryIn.get(s.id);
       if (!e) continue;
       filled++;
       if (!s.optional) requiredFilled++;
       if (isDone(e)) done++;
+      if (v.narrowed[s.id]) grouped++;
     }
-    const score = requiredFilled * 10000 + filled * 100 + done;
+    const score = requiredFilled * 1_000_000 + grouped * 10_000 + filled * 100 + done;
     if (!best || score > best.score) best = { result: entryIn, score, labels: v.labels };
   }
 

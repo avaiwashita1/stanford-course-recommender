@@ -6,6 +6,7 @@ import type { CourseFilters } from "@/lib/catalog/filters";
 import type { Course } from "@/lib/catalog/types";
 import { annotateCourses, canTake, type AnnotatedCourse } from "@/lib/prereqs/annotate";
 import type { StudentContext } from "@/lib/plan/types";
+import type { Impact } from "@/lib/major/impact";
 import type { StoredPrereqRule } from "@/lib/prereqs/schema";
 import type { RankCandidate, Ranked } from "./ai";
 
@@ -17,6 +18,8 @@ export interface RecommendInput {
   interests: string;
   filters: CourseFilters;
   student: StudentContext;
+  /** Optional CS major info: where courses would count, and whether to keep only those that help. */
+  requirements?: { impacts(courses: Course[]): Map<string, Impact>; fillsOnly: boolean };
 }
 
 export interface RecommendDeps {
@@ -29,6 +32,7 @@ export interface RecommendDeps {
 
 export interface Recommendation extends AnnotatedCourse {
   reason: string;
+  impact: Impact | null;
 }
 
 export interface RecommendResult {
@@ -45,9 +49,11 @@ export function cleanKeywords(keywords: string[]): string[] {
     .slice(0, 12);
 }
 
-export function toRankCandidate(c: Course): RankCandidate {
+export function toRankCandidate(c: Course, impact?: Impact | null): RankCandidate {
   const description = c.description.length > DESCRIPTION_CHARS ? `${c.description.slice(0, DESCRIPTION_CHARS)}…` : c.description;
-  return { courseId: c.id, title: c.title, units: formatUnits(c), quarters: c.terms, description };
+  const base: RankCandidate = { courseId: c.id, title: c.title, units: formatUnits(c), quarters: c.terms, description };
+  if (impact?.helps) base.countsToward = `${impact.slotLabel} (${impact.sectionTitle})`;
+  return base;
 }
 
 export async function recommend(input: RecommendInput, deps: RecommendDeps): Promise<RecommendResult> {
@@ -56,12 +62,13 @@ export async function recommend(input: RecommendInput, deps: RecommendDeps): Pro
 
   const found = await deps.searchCandidates(keywords, input.filters);
   const rules = await deps.getRules(found.map((c) => c.id));
-  const eligible = annotateCourses(found, rules, input.student, { terms: input.filters.terms, days: input.filters.days })
-    .filter(canTake)
-    .slice(0, MAX_CANDIDATES);
+  let eligible = annotateCourses(found, rules, input.student, { terms: input.filters.terms, days: input.filters.days }).filter(canTake);
+  const impacts = input.requirements?.impacts(eligible.map((a) => a.course)) ?? new Map<string, Impact>();
+  if (input.requirements?.fillsOnly) eligible = eligible.filter((a) => impacts.get(a.course.id)?.helps);
+  eligible = eligible.slice(0, MAX_CANDIDATES);
   if (eligible.length === 0) return { recommendations: [], keywords, candidateCount: 0 };
 
-  const ranked = await deps.rank(input.interests, eligible.map((a) => toRankCandidate(a.course)));
+  const ranked = await deps.rank(input.interests, eligible.map((a) => toRankCandidate(a.course, impacts.get(a.course.id))));
 
   // Never trust the model's list blindly: keep only real, eligible candidates, once each.
   const byId = new Map(eligible.map((a) => [a.course.id, a]));
@@ -71,7 +78,7 @@ export async function recommend(input: RecommendInput, deps: RecommendDeps): Pro
     const a = byId.get(r.courseId.trim());
     if (!a || used.has(a.course.id)) continue;
     used.add(a.course.id);
-    recommendations.push({ ...a, reason: r.reason.trim() });
+    recommendations.push({ ...a, reason: r.reason.trim(), impact: impacts.get(a.course.id) ?? null });
     if (recommendations.length >= MAX_RECOMMENDATIONS) break;
   }
   return { recommendations, keywords, candidateCount: eligible.length };
