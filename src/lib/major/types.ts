@@ -75,6 +75,8 @@ export interface SheetEntry {
   tag?: CustomTag;
   term?: string | null;
   crossListings: string[];
+  /** Custom entries only: extra slots this entry fills (units counted once, in its main slot). */
+  alsoCovers?: string[];
 }
 
 export type CustomTag = "ap" | "transfer" | "petition" | "humanities";
@@ -86,6 +88,8 @@ export interface CustomEntry {
   units: number;
   tag: CustomTag;
   slotId: string;
+  /** Other slots this credit also satisfies, e.g. AP Calculus BC covering MATH 19 and 20. Units count once. */
+  alsoCovers?: string[];
 }
 
 /** The student's manual edits. Keyed by entry key. */

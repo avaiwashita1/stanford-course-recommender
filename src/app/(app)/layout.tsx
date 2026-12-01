@@ -19,6 +19,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/recommend" className="text-gray-700 hover:text-black">
               Recommendations
             </Link>
+            <Link href="/major" className="text-gray-700 hover:text-black">
+              My major
+            </Link>
             <Link href="/plan" className="text-gray-700 hover:text-black">
               My plan
             </Link>

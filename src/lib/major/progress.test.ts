@@ -61,9 +61,21 @@ describe("computeProgress", () => {
   });
 
   it("allows one humanities replacement, warns about a second", () => {
-    const h = (id: string, slotId: string) => entry(`custom:${id}`, { courseId: null, status: "custom", tag: "humanities", label: id });
-    const p = computeProgress(SHEETS.theory, [h("a", "th.e1"), h("b", "th.e2")], { placements: { "custom:a": "th.e1", "custom:b": "th.e2" } });
+    const h = (id: string) => entry(`custom:${id}`, { courseId: null, status: "custom", tag: "humanities", label: id });
+    const p = computeProgress(SHEETS.theory, [h("a"), h("b")], { placements: { "custom:a": "th.e1", "custom:b": "th.e2" } });
     expect(p.warnings).toContain("Only one track elective may be replaced with a Humanities course.");
+  });
+
+  it("lets AP credit cover several slots, counting its units once", () => {
+    const ap = entry("custom:ap", { courseId: null, status: "custom", tag: "ap", label: "AP Calculus BC", units: 10, alsoCovers: ["math.20"] });
+    const p = computeProgress(SHEETS.ai, [ap, entry("MATH 21", { units: 4 })], { placements: { "custom:ap": "math.19" } });
+    const math = section(p, "math");
+    expect(math.slots.filter((s) => s.entry?.key === "custom:ap").map((s) => [s.slot.id, s.cover, s.countedUnits])).toEqual([
+      ["math.19", false, 10],
+      ["math.20", true, 0],
+    ]);
+    expect(math.done.units).toBe(14);
+    expect(math.done.courses).toBe(2);
   });
 
   it("warns about mixing BIO and HUMBIO in Computational Biology", () => {

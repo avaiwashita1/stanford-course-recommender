@@ -12,6 +12,8 @@ export interface SlotView {
   countedUnits: number | null;
   /** e.g. "Networking" for a concentration slot, or the area of a Track B course. */
   variantLabel?: string;
+  /** Satisfied by credit placed in another slot (units counted there). */
+  cover: boolean;
   warnings: string[];
 }
 
@@ -75,8 +77,9 @@ export function computeProgress(
       const p = result.placements.get(slot.id);
       const e = p?.entry ?? null;
       const w: string[] = [];
-      let countedUnits = e?.units ?? null;
-      if (e) {
+      const cover = Boolean(p?.cover);
+      let countedUnits = cover ? 0 : (e?.units ?? null);
+      if (e && !cover) {
         if (e.letterGrade === false) w.push(`${e.courseId ?? e.label} was taken S/CR; courses on the program sheet must be taken for a letter grade.`);
         if (e.courseId && FIVE_UNIT_COURSES.some((c) => has(e, c)) && e.units !== null && e.units < 5)
           w.push(`${e.courseId} must be taken for 5 units (you have ${e.units}).`);
@@ -94,7 +97,7 @@ export function computeProgress(
           w.push(`This slot needs a course of at least ${slot.minUnits} units.`);
         }
       }
-      return { slot, entry: e, how: p?.how ?? null, countedUnits, variantLabel: result.variantLabels[slot.id], warnings: w };
+      return { slot, entry: e, how: p?.how ?? null, countedUnits, variantLabel: result.variantLabels[slot.id], cover, warnings: w };
     });
 
     // --- Section-level exception rules ---
@@ -150,7 +153,7 @@ export function computeProgress(
       const filled = slots.filter((s) => s.entry && include(s.entry));
       return {
         units: filled.reduce((sum, s) => sum + (s.countedUnits ?? 0), 0),
-        courses: filled.length,
+        courses: filled.filter((s) => !s.cover).length,
         requiredFilled: filled.filter((s) => !s.slot.optional).length,
       };
     };

@@ -15,6 +15,8 @@ export type ExternalLists = Partial<Record<ExternalList, ReadonlySet<string>>>;
 export interface Placement {
   entry: SheetEntry;
   how: "auto" | "pinned";
+  /** The entry's units are counted in its main slot; this slot is only marked as satisfied. */
+  cover?: boolean;
 }
 
 export interface AssignmentResult {
@@ -111,6 +113,13 @@ export function assignCourses(
       // S/CR/P courses can't count on the program sheet; only place them if the student does.
       notLetter.push(e);
     } else free.push(e);
+  }
+
+  // Custom credit that also satisfies other slots (e.g. AP Calculus BC -> MATH 19 and 20).
+  for (const p of [...pinned.values()]) {
+    for (const extra of p.entry.alsoCovers ?? []) {
+      if (slotIds.has(extra) && !pinned.has(extra)) pinned.set(extra, { entry: p.entry, how: "pinned", cover: true });
+    }
   }
 
   const openSlots = slots.filter((s) => !pinned.has(s.id));

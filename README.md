@@ -91,6 +91,11 @@ Not yet handled: discussion/lab sections (only the lecture/seminar time is check
 ### Keeping the catalog fresh (and Supabase awake)
 `.github/workflows/sync-catalog.yml` re-runs `npm run sync-catalog -- --upload` every 3 days. Besides picking up newly published class times, this keeps the free Supabase project from pausing after 7 days of inactivity. Add repository secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (GitHub → Settings → Secrets and variables → Actions), then run it once from the Actions tab. Prerequisite rules are not re-parsed automatically: if a course's prerequisite text changes, it shows as "check prerequisites" until you run `npm run parse-prereqs -- --upload`.
 
+### 9. Major requirements (CS)
+Supabase → SQL Editor → run `supabase/migrations/0006_major_progress.sql`. Then re-upload transcripts so saved courses get units.
+
+The **My major** tab is a digital, editable version of the 2026-2027 CS program sheets (all nine tracks, `src/lib/major/sheets/`). Code places courses into slots automatically (`src/lib/major/assign.ts`: max matching, no double counting, track rules like "two different areas" and "one concentration"), and `progress.ts` computes per-section progress and warnings. Students can switch tracks, drag/move/remove courses, and add AP/transfer/petition/humanities credit; edits are saved in `major_progress`. Planned courses are shown in blue and counted separately.
+
 **Offline development:** after `npm run sync-catalog` (without `--upload`), set `CATALOG_SOURCE=local` and `DEV_SKIP_AUTH=true` in `.env.local` to browse the catalog with `npm run dev` without Supabase. Both settings are ignored in production builds (`DEV_SKIP_AUTH` only works under `npm run dev`).
 
 ### 8. Vercel (free hosting)
@@ -118,6 +123,8 @@ src/lib/recommend/           recommendation pipeline + prompts (+ tests)
 src/app/(app)/recommend/     recommendations page
 src/lib/plan/                time conflicts, plan validation, plan data (+ tests)
 src/app/(app)/plan/          My plan page, Add-to-plan control
+src/lib/major/               CS program sheets, placement engine, progress + warnings (+ tests)
+src/app/(app)/major/         My major tab
 src/app/(app)/courses/       course search page
 src/app/(app)/my-courses/    transcript upload + editable completed-course list
 src/app/login/               sign-in page

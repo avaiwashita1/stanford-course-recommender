@@ -63,6 +63,7 @@ export function buildEntries(input: EntryInputs): { entries: SheetEntry[]; overr
       tag: c.tag,
       term: null,
       crossListings: [],
+      alsoCovers: c.alsoCovers ?? [],
     });
   }
   return { entries, overrides: { placements } };
