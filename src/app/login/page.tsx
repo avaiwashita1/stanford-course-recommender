@@ -1,9 +1,9 @@
 import { GoogleSignInButton } from "./GoogleSignInButton";
-import { MagicLinkForm } from "./MagicLinkForm";
+import { CodeSignIn } from "./CodeSignIn";
 
 const ERRORS: Record<string, string> = {
   domain_not_allowed: "Please sign in with your @stanford.edu account.",
-  sign_in_failed: "Sign-in failed or the link expired. Please try again.",
+  sign_in_failed: "Sign-in failed or the link expired. Please request a sign-in code below.",
   missing_code: "Sign-in was interrupted. Please try again.",
 };
 
@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         {message && (
           <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{message}</p>
         )}
-        <MagicLinkForm />
+        <CodeSignIn />
         {googleEnabled && (
           <>
             <div className="flex items-center gap-3 text-xs text-gray-400">

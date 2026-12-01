@@ -33,13 +33,24 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims);
 
   const path = request.nextUrl.pathname;
+
+  // If Supabase sends someone back to a page other than /auth/callback (e.g. the home page,
+  // when the redirect URL isn't allow-listed), finish the sign-in instead of dropping the code.
+  const code = request.nextUrl.searchParams.get("code");
+  if (!signedIn && code && !path.startsWith("/auth")) {
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/callback";
+    callback.search = `?code=${encodeURIComponent(code)}`;
+    return NextResponse.redirect(callback);
+  }
+  const authError = request.nextUrl.searchParams.get("error_code") ?? request.nextUrl.searchParams.get("error");
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   // Local development only: browse without signing in (never works in production builds).
   const devSkip = process.env.NODE_ENV === "development" && process.env.DEV_SKIP_AUTH === "true";
   if (!signedIn && !isPublic && !devSkip) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.search = "";
+    loginUrl.search = authError ? "?error=sign_in_failed" : "";
     return NextResponse.redirect(loginUrl);
   }
 

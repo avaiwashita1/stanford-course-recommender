@@ -10,7 +10,7 @@ Personalized, prerequisite-checked Stanford course recommendations and a conflic
 
 | Step | What | Status |
 |---|---|---|
-| 0 | Project setup + sign-in (email link; Google optional) | ✅ |
+| 0 | Project setup + sign-in (email code; Google optional) | ✅ |
 | 1 | Catalog sync (ExploreCourses) + search with unit/day/quarter filters | ✅ code done; load data into Supabase (below) |
 | 2 | Transcript upload (parsed in the browser) + editable course list | ✅ run `0003_completed_courses.sql` |
 | 3 | Prerequisite parsing + eligibility checker | ✅ run `0004_prereq_rules.sql`, then `npm run parse-prereqs -- --upload` |
@@ -30,11 +30,19 @@ npm test                     # unit tests
 1. Create a free account at https://supabase.com and a new project (any region near you; save the database password).
 2. Project Settings → **API Keys**: copy the **Project URL** and the **publishable** key into `.env.local`.
 
-### 2. Email sign-in links (default)
-Email sign-in is enabled in Supabase by default. You only need to set the allowed redirect URLs:
-- Supabase → Authentication → **URL Configuration**: set Site URL to `http://localhost:3000`, and add `http://localhost:3000/auth/callback` (and later `https://YOUR-VERCEL-URL/auth/callback`) under Redirect URLs.
+### 2. Email sign-in codes (default)
+Students enter their @stanford.edu email, get a one-time code by email, and type it in. (Codes instead of links: university mail scanners often "pre-click" sign-in links and use them up, and links break when opened in a different browser.)
 
-Notes: open the emailed link in the same browser you requested it from. Supabase's free email service only sends a few emails per hour, which is fine for a demo.
+One-time setup in Supabase → **Authentication → Emails → Templates**. Edit both **Magic Link** and **Confirm signup** so the email shows the code, for example:
+```html
+<h2>Your Course Recommender sign-in code</h2>
+<p>Enter this code on the sign-in page:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+<p>It expires in 1 hour. If you didn't ask for it, ignore this email.</p>
+```
+Code length (6–10 digits) is set under Authentication → Sign In / Providers → Email → *Email OTP Length*. Also set Site URL and add `https://YOUR-URL/auth/callback` to Redirect URLs (Authentication → URL Configuration); this is only used by Google sign-in.
+
+Supabase's free email service only sends a few emails per hour, which is fine for a demo.
 
 ### 2b. Google sign-in (optional)
 Use a **personal Gmail account** if your Stanford account can't use Google Cloud.

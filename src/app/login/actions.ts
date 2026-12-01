@@ -1,49 +1,61 @@
 "use server";
 
-import { headers } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import { isAllowedEmail } from "@/lib/auth/allowed-email";
+import { normalizeCode, normalizeEmail } from "@/lib/auth/code";
+import { createClient } from "@/lib/supabase/server";
 
-export type MagicLinkState = { status: "idle" | "sent" | "error"; message?: string };
+export type SignInState =
+  | { step: "email"; error?: string; email?: string }
+  | { step: "code"; email: string; error?: string; notice?: string };
 
-// Sends a one-time sign-in link to the student's email.
-// We check the domain *before* sending so we never email non-Stanford addresses.
-export async function sendMagicLink(
-  _prev: MagicLinkState,
-  formData: FormData,
-): Promise<MagicLinkState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const domain = process.env.ALLOWED_EMAIL_DOMAIN;
+const domain = () => process.env.ALLOWED_EMAIL_DOMAIN;
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { status: "error", message: "Please enter a valid email address." };
+// Step 1: email the student a one-time code. The domain is checked *before* sending,
+// so we never email non-Stanford addresses.
+export async function sendCode(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const email = normalizeEmail(formData.get("email"));
+  if (!email) return { step: "email", error: "Please enter a valid email address." };
+  if (!isAllowedEmail(email, domain())) {
+    return { step: "email", email, error: `Please use your @${domain()} email address.` };
   }
-  if (!isAllowedEmail(email, domain)) {
-    return { status: "error", message: `Please use your @${domain} email address.` };
-  }
-
-  const h = await headers();
-  const origin = h.get("origin") ?? `https://${h.get("host")}`;
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${origin}/auth/callback` },
-  });
-
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
   if (error) {
-    // Supabase's free email service is rate limited; give a helpful message.
-    const rateLimited = error.status === 429 || /rate limit/i.test(error.message);
+    const rateLimited = error.status === 429 || /rate limit|security purposes/i.test(error.message);
     return {
-      status: "error",
-      message: rateLimited
-        ? "Too many sign-in emails were sent recently. Please wait a few minutes and try again."
-        : "Couldn't send the sign-in email. Please try again.",
+      step: "email",
+      email,
+      error: rateLimited
+        ? "Too many codes were requested recently. Please wait a minute and try again, or use a code you already received."
+        : "Couldn't send the code. Please try again.",
     };
   }
+  return { step: "code", email, notice: `We emailed a sign-in code to ${email}.` };
+}
 
-  return {
-    status: "sent",
-    message: `Check ${email} for a sign-in link. Open it in this same browser.`,
-  };
+// Step 2: check the code. On success Supabase sets the session cookie and we go home.
+export async function verifyCode(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const email = normalizeEmail(formData.get("email"));
+  const token = normalizeCode(formData.get("code"));
+  if (!email) return { step: "email", error: "Please enter your email address." };
+  if (!token) return { step: "code", email, error: "Enter the code from the email (digits only)." };
+  if (!isAllowedEmail(email, domain())) {
+    return { step: "email", email, error: `Please use your @${domain()} email address.` };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) {
+    return { step: "code", email, error: "That code is wrong or has expired. Check the latest email, or request a new code." };
+  }
+  redirect("/");
+}
+
+// Lets someone who already has a code (e.g. requested on their phone) skip step 1.
+export async function haveCode(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const email = normalizeEmail(formData.get("email"));
+  if (!email) return { step: "email", error: "Enter your email first, then the code." };
+  return { step: "code", email };
 }
