@@ -1,5 +1,6 @@
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { CodeSignIn } from "./CodeSignIn";
+import { GuestButton } from "./GuestButton";
 
 const ERRORS: Record<string, string> = {
   domain_not_allowed: "Please sign in with your @stanford.edu account.",
@@ -9,6 +10,8 @@ const ERRORS: Record<string, string> = {
 
 // Google sign-in is hidden until its Google Cloud setup is done (see README).
 const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+// Guest access (Supabase anonymous sign-in) is on unless ALLOW_GUEST=false.
+const guestEnabled = process.env.ALLOW_GUEST !== "false";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
@@ -25,6 +28,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
         {message && (
           <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{message}</p>
+        )}
+        {guestEnabled && (
+          <>
+            <GuestButton />
+            <div className="flex items-center gap-3 text-xs text-gray-400">
+              <div className="h-px flex-1 bg-gray-200" /> or sign in with your Stanford email <div className="h-px flex-1 bg-gray-200" />
+            </div>
+          </>
         )}
         <CodeSignIn />
         {googleEnabled && (

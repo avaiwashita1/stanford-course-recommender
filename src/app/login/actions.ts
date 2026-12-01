@@ -59,3 +59,23 @@ export async function haveCode(_prev: SignInState, formData: FormData): Promise<
   if (!email) return { step: "email", error: "Enter your email first, then the code." };
   return { step: "code", email };
 }
+
+export type GuestState = { error?: string };
+
+// "Continue as guest": a Supabase anonymous account. The student gets their own private
+// data (courses, plan) tied to this browser, with no email needed.
+export async function continueAsGuest(): Promise<GuestState> {
+  if (process.env.ALLOW_GUEST === "false") return { error: "Guest access is turned off." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInAnonymously();
+  if (error) {
+    console.error("continueAsGuest failed", error.message);
+    const disabled = /anonymous sign-ins are disabled/i.test(error.message);
+    return {
+      error: disabled
+        ? "Guest access isn't enabled yet (Supabase → Authentication → Sign In / Providers → Allow anonymous sign-ins)."
+        : "Couldn't start a guest session. Please try again.",
+    };
+  }
+  redirect("/");
+}

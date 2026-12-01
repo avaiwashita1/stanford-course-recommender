@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  const email = data?.claims?.email as string | undefined;
+  const isGuest = data?.claims?.is_anonymous === true;
+  const email = isGuest ? "Guest" : (data?.claims?.email as string | undefined);
 
   return (
     <div className="flex flex-1 flex-col">
