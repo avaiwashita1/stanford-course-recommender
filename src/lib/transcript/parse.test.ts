@@ -53,7 +53,16 @@ describe("parseTranscriptLines", () => {
       term: "2023-2024 Autumn",
       status: "completed",
       source: "transcript",
+      units: 5,
+      letterGrade: true,
     });
+  });
+
+  it("keeps units and whether the course was letter-graded, but not the grade", () => {
+    expect(get("CS 255")).toMatchObject({ units: 3, letterGrade: false }); // CR
+    expect(get("CS 522")).toMatchObject({ units: 1, letterGrade: false }); // S
+    expect(get("MATH 51")).toMatchObject({ units: 5, letterGrade: true }); // B-
+    expect(get("CS 161")).toMatchObject({ units: 5, letterGrade: null }); // in progress: attempted units
   });
 
   it("joins titles that wrap onto the next line, but not instructor names", () => {

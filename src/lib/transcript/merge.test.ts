@@ -8,6 +8,8 @@ const c = (courseId: string, source: TranscriptCourse["source"]): TranscriptCour
   term: null,
   status: "completed",
   source,
+  units: null,
+  letterGrade: null,
 });
 
 describe("mergeTranscript", () => {

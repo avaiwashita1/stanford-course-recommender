@@ -14,6 +14,10 @@ export interface TranscriptCourse {
   term: string | null; // "2023-2024 Winter"
   status: CourseStatus;
   source: "transcript" | "manual";
+  /** Units earned (or attempted, if still in progress). null = unknown (e.g. added by hand). */
+  units: number | null;
+  /** Whether it was taken for a letter grade (A–F). The grade itself is never kept. null = unknown. */
+  letterGrade: boolean | null;
 }
 
 /** Statuses that count toward prerequisites. */
@@ -34,6 +38,8 @@ function statusFor(grade: string | undefined): CourseStatus {
   if (NOT_PASSED.has(grade)) return "not_passed";
   return "completed";
 }
+
+const LETTER_GRADE = /^[A-D][+-]?$|^F$/;
 
 const RANK: Record<CourseStatus, number> = { completed: 3, in_progress: 2, not_passed: 1, withdrawn: 0 };
 
@@ -67,12 +73,17 @@ export function parseTranscriptLines(lines: string[]): TranscriptCourse[] {
     // If the "component" isn't a known one, it was actually the first word of the title.
     const title = (m[3] && !COMPONENTS.has(m[3]) ? `${m[3]} ${m[4]}` : m[4]).trim();
 
+    const status = statusFor(m[7]);
+    const attempted = Number(m[5]);
+    const earned = Number(m[6]);
     const record: TranscriptCourse = {
       courseId,
       title: titleCase(title),
       term,
-      status: statusFor(m[7]),
+      status,
       source: "transcript",
+      units: status === "in_progress" ? attempted : earned,
+      letterGrade: m[7] ? LETTER_GRADE.test(m[7]) : null,
     };
 
     // A course can appear more than once (e.g. withdrawn, then retaken). Keep the best

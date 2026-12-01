@@ -11,7 +11,7 @@ export async function getMyCourses(): Promise<TranscriptCourse[]> {
 
   const { data, error } = await supabase
     .from("completed_courses")
-    .select("course_id, title, term, status, source")
+    .select("course_id, title, term, status, source, units, letter_grade")
     .order("term", { ascending: true, nullsFirst: false });
   if (error) throw new Error(`Couldn't load your courses: ${error.message}`);
 
@@ -21,6 +21,8 @@ export async function getMyCourses(): Promise<TranscriptCourse[]> {
     term: r.term,
     status: r.status,
     source: r.source,
+    units: r.units === null || r.units === undefined ? null : Number(r.units),
+    letterGrade: r.letter_grade ?? null,
   }));
 }
 

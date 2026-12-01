@@ -12,6 +12,8 @@ export interface CourseRowInput {
   term: string | null;
   status: "completed" | "in_progress";
   source: "transcript" | "manual";
+  units: number | null;
+  letter_grade: boolean | null;
 }
 
 export function toSavableRows(input: unknown): CourseRowInput[] {
@@ -29,6 +31,8 @@ export function toSavableRows(input: unknown): CourseRowInput[] {
       term: typeof raw.term === "string" && TERM_RE.test(raw.term) ? raw.term : null,
       status: raw.status as CourseRowInput["status"],
       source: raw.source === "transcript" ? "transcript" : "manual",
+      units: typeof raw.units === "number" && Number.isFinite(raw.units) && raw.units >= 0 && raw.units <= 30 ? raw.units : null,
+      letter_grade: typeof raw.letterGrade === "boolean" ? raw.letterGrade : null,
     });
   }
   return [...rows.values()];

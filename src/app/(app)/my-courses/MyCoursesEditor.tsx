@@ -75,7 +75,7 @@ export function MyCoursesEditor({ initial }: { initial: TranscriptCourse[] }) {
       return;
     }
     const others = courses.filter((c) => c.courseId !== id);
-    update([...others, { courseId: id, title: "", term: null, status: "completed", source: "manual" }]);
+    update([...others, { courseId: id, title: "", term: null, status: "completed", source: "manual", units: null, letterGrade: null }]);
     setManual("");
   }
 
@@ -153,6 +153,8 @@ export function MyCoursesEditor({ initial }: { initial: TranscriptCourse[] }) {
                 <span>
                   <span className="font-medium text-[#8C1515]">{c.courseId}</span>
                   {c.title && <span className="text-gray-700"> · {c.title}</span>}
+                  {c.units !== null && <span className="text-xs text-gray-500"> · {c.units} units</span>}
+                  {c.letterGrade === false && <span className="ml-1 text-xs text-gray-500">(S/CR)</span>}
                   {c.status === "in_progress" && (
                     <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">in progress</span>
                   )}
