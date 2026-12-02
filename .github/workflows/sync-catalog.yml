@@ -17,20 +17,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check secrets
+        run: |
+          missing=""
+          [ -n "$SUPABASE_URL" ] || missing="$missing SUPABASE_URL"
+          [ -n "$SUPABASE_SECRET_KEY" ] || missing="$missing SUPABASE_SECRET_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing. Add them under Settings → Secrets and variables → Actions → Repository secrets."
+            exit 1
+          fi
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # ExploreCourses is sometimes unreachable from GitHub's servers. That shouldn't fail the
+      # whole job (the site keeps the last synced catalog), so it shows as a warning instead.
       - name: Download catalog and upload to Supabase
+        id: sync
+        continue-on-error: true
         run: npm run sync-catalog -- --upload
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       # If ExploreCourses is down, the sync fails; still touch Supabase so it doesn't pause.
+      - name: Warn if the catalog sync failed
+        if: steps.sync.outcome == 'failure'
+        run: echo "::warning::Catalog sync failed (ExploreCourses may be down or slow). Supabase was still pinged, so the project won't pause."
       - name: Keep Supabase active
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           curl -sS --fail -o /dev/null -w "Supabase responded %{http_code}\n" \
             "$SUPABASE_URL/rest/v1/courses?select=id&limit=1" \

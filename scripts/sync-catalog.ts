@@ -33,7 +33,7 @@ const option = (name: string) => {
 };
 const OUT = option("out") ?? "data/catalog.json";
 
-async function fetchText(url: string, attempts = 3): Promise<string> {
+async function fetchText(url: string, attempts = 5): Promise<string> {
   for (let i = 1; ; i++) {
     try {
       const res = await fetch(url, { headers: { "User-Agent": "course-recommender-sync" } });
@@ -41,7 +41,7 @@ async function fetchText(url: string, attempts = 3): Promise<string> {
       return await res.text();
     } catch (err) {
       if (i >= attempts) throw err;
-      await new Promise((r) => setTimeout(r, 1000 * i));
+      await new Promise((r) => setTimeout(r, 5000 * i));
     }
   }
 }
