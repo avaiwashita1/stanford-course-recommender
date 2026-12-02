@@ -4,7 +4,7 @@ import { conflictingCourses, meetingsOverlap, planConflicts, termsBefore } from 
 import type { PlannedEntry } from "./types";
 
 const planned = (courseId: string, term: PlannedEntry["term"], meetings = [meeting()]): PlannedEntry => ({
-  courseId, title: "", term, classId: 1, meetings, unitsMin: 3, unitsMax: 5, sectionLabel: "LEC 01",
+  courseId, title: "", term, classId: 1, meetings, unitsMin: 3, unitsMax: 5, sectionLabel: "LEC 01", inSchedule: true,
 });
 
 describe("meetingsOverlap", () => {

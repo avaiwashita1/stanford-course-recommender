@@ -2,40 +2,64 @@
 
 import { useState, useTransition } from "react";
 import type { TermOption } from "@/lib/prereqs/annotate";
-import { addToPlan, removeFromPlan } from "./actions";
+import { addToPlan, removeFromPlan, toggleInSchedule } from "./actions";
+
+type Result = { ok: boolean; message: string };
 
 export function AddToPlan({
   courseId,
   options,
   plannedTerm,
+  savedTerm,
 }: {
   courseId: string;
   options: TermOption[];
+  /** Quarter it's in the schedule for. */
   plannedTerm: string | null;
+  /** Quarter it's saved for (not in the schedule). */
+  savedTerm: string | null;
 }) {
   const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [inSchedule, setInSchedule] = useState(true);
+  const [message, setMessage] = useState<Result | null>(null);
   const [pending, start] = useTransition();
 
-  const run = (fn: () => Promise<{ ok: boolean; message: string }>) =>
+  const run = (fn: () => Promise<Result>) =>
     start(async () => {
       const r = await fn();
-      setMessage({ ok: r.ok, text: r.message });
+      setMessage(r);
       if (r.ok) setOpen(false);
     });
 
-  if (plannedTerm) {
+  const small = "text-xs text-gray-500 hover:text-gray-900 disabled:opacity-50";
+
+  if (plannedTerm || savedTerm) {
     return (
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-800">In your plan · {plannedTerm}</span>
-        <button disabled={pending} onClick={() => run(() => removeFromPlan(courseId))} className="text-xs text-gray-500 hover:text-red-700">
-          Remove
-        </button>
-        <button onClick={() => setOpen((o) => !o)} className="text-xs text-gray-500 hover:text-gray-800">
-          Change section
-        </button>
-        {open && <Options />}
-        {message && !message.ok && <span className="text-xs text-red-700">{message.text}</span>}
+      <div className="space-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          {plannedTerm ? (
+            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-800">In your schedule · {plannedTerm}</span>
+          ) : (
+            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-700">☆ Saved · {savedTerm}</span>
+          )}
+          {plannedTerm ? (
+            <button disabled={pending} onClick={() => run(() => toggleInSchedule(courseId, false))} className={small}>
+              Take out of schedule (keep saved)
+            </button>
+          ) : (
+            <button disabled={pending} onClick={() => run(() => toggleInSchedule(courseId, true))} className="text-xs font-medium text-[#8C1515] hover:underline disabled:opacity-50">
+              Add to schedule
+            </button>
+          )}
+          <button onClick={() => setOpen((o) => !o)} className={small}>
+            {open ? "Cancel" : "Change section"}
+          </button>
+          <button disabled={pending} onClick={() => run(() => removeFromPlan(courseId))} className="text-xs text-gray-500 hover:text-red-700 disabled:opacity-50">
+            Remove
+          </button>
+        </div>
+        {open && <Options keepInSchedule={Boolean(plannedTerm)} />}
+        {message && <p className={`text-xs ${message.ok ? "text-green-700" : "text-red-700"}`}>{message.message}</p>}
       </div>
     );
   }
@@ -48,15 +72,23 @@ export function AddToPlan({
       >
         {open ? "Cancel" : "+ Add to plan"}
       </button>
-      {open && <Options />}
-      {message && <p className={`text-xs ${message.ok ? "text-green-700" : "text-red-700"}`}>{message.text}</p>}
+      {open && (
+        <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-2">
+          <label className="flex items-center gap-2 text-xs text-gray-700">
+            <input type="checkbox" checked={inSchedule} onChange={(e) => setInSchedule(e.target.checked)} />
+            Show in my schedule (uncheck to just save it for later)
+          </label>
+          <Options keepInSchedule={inSchedule} />
+        </div>
+      )}
+      {message && <p className={`text-xs ${message.ok ? "text-green-700" : "text-red-700"}`}>{message.message}</p>}
     </div>
   );
 
-  function Options() {
+  function Options({ keepInSchedule }: { keepInSchedule: boolean }) {
     if (options.length === 0) return <p className="text-xs text-gray-500">Not offered in the selected quarters.</p>;
     return (
-      <div className="w-full space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-2">
+      <div className="w-full space-y-2">
         {options.map((t) => (
           <div key={t.term}>
             <p className="text-xs font-medium text-gray-700">
@@ -65,13 +97,14 @@ export function AddToPlan({
             </p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {t.sections.map((s) => {
-                const clash = s.conflictsWith.length > 0;
+                // Clashes only matter when the course goes into the schedule.
+                const clash = keepInSchedule && s.conflictsWith.length > 0;
                 return (
                   <button
                     key={`${t.term}-${s.classId}`}
                     disabled={pending || clash}
-                    onClick={() => run(() => addToPlan(courseId, t.term, s.classId))}
-                    title={clash ? `Conflicts with ${s.conflictsWith.join(", ")}` : "Add this section"}
+                    onClick={() => run(() => addToPlan(courseId, t.term, s.classId, keepInSchedule))}
+                    title={clash ? `Conflicts with ${s.conflictsWith.join(", ")}` : keepInSchedule ? "Add to your schedule" : "Save for later"}
                     className="rounded border border-gray-300 bg-white px-2 py-1 text-left text-xs hover:border-[#8C1515] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {s.label && <span className="font-medium">{s.label} · </span>}

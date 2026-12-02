@@ -12,11 +12,16 @@ export interface PlannedEntry {
   unitsMax: number;
   /** e.g. "LEC 01" */
   sectionLabel: string | null;
+  /** false = saved for later: not in the calendar, major sheet, prerequisites or conflict checks. */
+  inSchedule: boolean;
 }
 
 /** Everything about the student that affects what they can take. */
 export interface StudentContext {
   /** Courses completed or in progress (from My courses). */
   completed: ReadonlySet<string>;
+  /** Courses in the schedule (checked on My plan). */
   planned: PlannedEntry[];
+  /** Courses saved for later (unchecked): course id -> quarter. */
+  saved?: ReadonlyMap<string, PlannedEntry["term"]>;
 }

@@ -11,8 +11,8 @@ describe("buildEntries", () => {
         { courseId: "ENGR 1", title: "", term: null, status: "withdrawn", source: "transcript", units: 0, letterGrade: null },
       ],
       planned: [
-        { courseId: "CS 229", title: "", term: "Spring", classId: 1, meetings: [], unitsMin: 3, unitsMax: 4, sectionLabel: null },
-        { courseId: "CS 221", title: "AI", term: "Autumn", classId: 2, meetings: [], unitsMin: 3, unitsMax: 4, sectionLabel: null },
+        { courseId: "CS 229", title: "", term: "Spring", classId: 1, meetings: [], unitsMin: 3, unitsMax: 4, sectionLabel: null, inSchedule: true },
+        { courseId: "CS 221", title: "AI", term: "Autumn", classId: 2, meetings: [], unitsMin: 3, unitsMax: 4, sectionLabel: null, inSchedule: true },
       ],
       catalog: new Map([
         ["CS 229", course({ id: "CS 229", crossListings: ["STATS 229"] })],

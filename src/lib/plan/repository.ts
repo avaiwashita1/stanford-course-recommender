@@ -13,6 +13,12 @@ interface PlanRow {
   term: Term;
   class_id: number | null;
   title: string;
+  in_schedule?: boolean;
+}
+
+/** Postgres "undefined column" / PostgREST "column not in schema cache". */
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return error.code === "42703" || error.code === "PGRST204" || /in_schedule/.test(error.message ?? "");
 }
 
 async function signedIn() {
@@ -32,13 +38,18 @@ export function toPlannedEntry(row: PlanRow, course: Course | undefined): Planne
     unitsMin: course?.unitsMin ?? 0,
     unitsMax: course?.unitsMax ?? 0,
     sectionLabel: section ? `${section.component} ${section.sectionNumber}` : null,
+    inSchedule: row.in_schedule !== false,
   };
 }
 
 export async function getMyPlan(): Promise<PlannedEntry[]> {
   const supabase = await signedIn();
   if (!supabase) return [];
-  const { data, error } = await supabase.from("planned_courses").select("course_id, term, class_id, title");
+  let { data, error } = await supabase.from("planned_courses").select("course_id, term, class_id, title, in_schedule");
+  if (error && isMissingColumn(error)) {
+    // Migration 0007 not run yet: every planned course counts as in the schedule.
+    ({ data, error } = await supabase.from("planned_courses").select("course_id, term, class_id, title"));
+  }
   if (error) throw new Error(`Couldn't load your plan: ${error.message}`);
   const rows = (data ?? []) as PlanRow[];
   const courses = await getCoursesByIds(rows.map((r) => r.course_id));
@@ -46,15 +57,32 @@ export async function getMyPlan(): Promise<PlannedEntry[]> {
 }
 
 export async function getStudentContext(): Promise<StudentContext> {
-  const [myCourses, planned] = await Promise.all([getMyCourses(), getMyPlan()]);
+  const [myCourses, plan] = await Promise.all([getMyCourses(), getMyPlan()]);
   const completed = new Set(myCourses.filter((c) => COUNTED_STATUSES.includes(c.status)).map((c) => c.courseId));
-  return { completed, planned };
+  return {
+    completed,
+    planned: plan.filter((p) => p.inSchedule),
+    saved: new Map(plan.filter((p) => !p.inSchedule).map((p) => [p.courseId, p.term])),
+  };
+}
+
+export async function setInSchedule(courseId: string, inSchedule: boolean): Promise<void> {
+  const supabase = await signedIn();
+  if (!supabase) throw new Error("Not signed in");
+  const { error } = await supabase.from("planned_courses").update({ in_schedule: inSchedule }).eq("course_id", courseId);
+  if (error) throw new Error(error.message);
 }
 
 export async function upsertPlanned(row: PlanRow): Promise<void> {
   const supabase = await signedIn();
   if (!supabase) throw new Error("Not signed in");
-  const { error } = await supabase.from("planned_courses").upsert(row);
+  let { error } = await supabase.from("planned_courses").upsert(row);
+  if (error && isMissingColumn(error)) {
+    if (row.in_schedule === false) throw new Error("Saving for later needs migration 0007_saved_courses.sql.");
+    const { in_schedule: _ignored, ...rest } = row;
+    void _ignored;
+    ({ error } = await supabase.from("planned_courses").upsert(rest));
+  }
   if (error) throw new Error(error.message);
 }
 

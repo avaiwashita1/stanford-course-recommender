@@ -26,8 +26,10 @@ export interface TermOption {
 export interface AnnotatedCourse {
   course: Course;
   alreadyTaken: boolean;
-  /** The quarter this course is already in the student's plan, if any. */
+  /** The quarter this course is in the student's schedule, if any. */
   plannedTerm: Term | null;
+  /** The quarter this course is saved for (not in the schedule), if any. */
+  savedTerm: Term | null;
   /** Best eligibility across the quarters considered. */
   eligibility: Eligibility;
   explanation: string;
@@ -106,6 +108,7 @@ export function annotateCourses(
       course,
       alreadyTaken,
       plannedTerm: plannedEntry?.term ?? null,
+      savedTerm: ctx.saved?.get(course.id) ?? course.crossListings.map((id) => ctx.saved?.get(id)).find(Boolean) ?? null,
       eligibility: result.status,
       explanation: explainEligibility(result),
       recommended: stored?.rule.recommended ?? [],
@@ -116,7 +119,7 @@ export function annotateCourses(
   });
 }
 
-/** Courses a student could add: not taken, not already planned, and viable in some quarter. */
+/** Courses a student could add: not taken, not already planned or saved, and viable in some quarter. */
 export function canTake(a: AnnotatedCourse): boolean {
-  return !a.alreadyTaken && !a.plannedTerm && a.viableTerms.length > 0;
+  return !a.alreadyTaken && !a.plannedTerm && !a.savedTerm && a.viableTerms.length > 0;
 }

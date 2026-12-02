@@ -3,22 +3,24 @@ import { formatMeeting } from "@/lib/catalog/format";
 import { TERMS } from "@/lib/catalog/types";
 import { planConflicts } from "@/lib/plan/conflicts";
 import { getMyPlan } from "@/lib/plan/repository";
-import { RemoveButton } from "./RemoveButton";
+import { PlanRow } from "./PlanRow";
 import { WeekGrid } from "./WeekGrid";
 
 const MAX_UNITS = 20; // Stanford's usual per-quarter maximum without petition
+const units = (min: number, max: number) => (min === max ? `${min}` : `${min}–${max}`);
 
 export default async function PlanPage() {
   const plan = await getMyPlan();
-  const conflicts = planConflicts(plan);
+  const scheduled = plan.filter((p) => p.inSchedule);
+  const conflicts = planConflicts(scheduled);
 
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">My plan · 2026–27</h1>
         <p className="text-gray-600">
-          Courses you plan to take. Recommendations and search skip courses that clash with these, and courses planned in
-          earlier quarters count toward prerequisites for later ones.
+          Check a course to put it in your schedule; uncheck it to keep it saved for later. Only checked courses appear in the
+          calendar, count on My major and toward prerequisites, and are used to avoid time conflicts.
         </p>
       </div>
 
@@ -39,32 +41,31 @@ export default async function PlanPage() {
       {TERMS.map((term) => {
         const entries = plan.filter((p) => p.term === term);
         if (entries.length === 0) return null;
-        const min = entries.reduce((s, e) => s + e.unitsMin, 0);
-        const max = entries.reduce((s, e) => s + e.unitsMax, 0);
+        const on = entries.filter((e) => e.inSchedule);
+        const min = on.reduce((s, e) => s + e.unitsMin, 0);
+        const max = on.reduce((s, e) => s + e.unitsMax, 0);
+        const savedCount = entries.length - on.length;
         return (
           <section key={term} className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-semibold">{term}</h2>
               <span className={`text-sm ${min > MAX_UNITS ? "text-red-700" : "text-gray-600"}`}>
-                {min === max ? min : `${min}–${max}`} units{min > MAX_UNITS ? ` (over ${MAX_UNITS})` : ""}
+                {units(min, max)} units in schedule{min > MAX_UNITS ? ` (over ${MAX_UNITS})` : ""}
+                {savedCount > 0 && <span className="text-gray-400"> · {savedCount} saved</span>}
               </span>
             </div>
             <ul className="divide-y divide-gray-100 text-sm">
-              {entries.map((e) => (
-                <li key={e.courseId} className="flex items-center justify-between gap-3 py-2">
-                  <span>
-                    <span className="font-medium text-[#8C1515]">{e.courseId}</span> · {e.title}
-                    <span className="block text-xs text-gray-500">
-                      {e.sectionLabel ? `${e.sectionLabel} · ` : ""}
-                      {e.meetings.length ? e.meetings.map(formatMeeting).join(", ") : "Time TBA"} ·{" "}
-                      {e.unitsMin === e.unitsMax ? e.unitsMin : `${e.unitsMin}–${e.unitsMax}`} units
-                    </span>
-                  </span>
-                  <RemoveButton courseId={e.courseId} />
-                </li>
+              {[...on, ...entries.filter((e) => !e.inSchedule)].map((e) => (
+                <PlanRow
+                  key={e.courseId}
+                  courseId={e.courseId}
+                  title={e.title}
+                  inSchedule={e.inSchedule}
+                  details={`${e.sectionLabel ? `${e.sectionLabel} · ` : ""}${e.meetings.length ? e.meetings.map(formatMeeting).join(", ") : "Time TBA"} · ${units(e.unitsMin, e.unitsMax)} units`}
+                />
               ))}
             </ul>
-            <WeekGrid entries={entries} />
+            <WeekGrid entries={on} />
           </section>
         );
       })}

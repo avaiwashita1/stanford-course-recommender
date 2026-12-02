@@ -17,7 +17,7 @@ const cs107 = course({
   sections: [section({ term: "Autumn", meetings: [mwf] }), section({ classId: 2, term: "Winter", meetings: [mwf] })],
 });
 const plannedEntry = (courseId: string, term: PlannedEntry["term"], meetings = [mwf]): PlannedEntry => ({
-  courseId, title: "", term, classId: 9, meetings, unitsMin: 5, unitsMax: 5, sectionLabel: "LEC 01",
+  courseId, title: "", term, classId: 9, meetings, unitsMin: 5, unitsMax: 5, sectionLabel: "LEC 01", inSchedule: true,
 });
 const ctx = (completed: string[], planned: PlannedEntry[] = []): StudentContext => ({ completed: new Set(completed), planned });
 
@@ -66,6 +66,15 @@ describe("annotateCourses", () => {
     expect(canTake(p)).toBe(false);
     const [t] = annotateCourses([course({ id: "CS 229", crossListings: ["STATS 229"] })], rules, ctx(["STATS 229"]));
     expect(t.alreadyTaken).toBe(true);
+  });
+
+  it("treats saved (unscheduled) courses as not planned: no prerequisite credit, no conflicts, hidden from 'can take'", () => {
+    const c = { ...ctx([]), saved: new Map([["CS 106B", "Autumn" as const], ["CS 107", "Winter" as const]]) };
+    const [a] = annotateCourses([cs107], rules, c);
+    expect(a.eligibility).toBe("missing"); // saved CS 106B doesn't count as a prerequisite
+    expect(a.savedTerm).toBe("Winter");
+    expect(a.plannedTerm).toBeNull();
+    expect(canTake(a)).toBe(false);
   });
 
   it("completedBy includes only earlier quarters", () => {

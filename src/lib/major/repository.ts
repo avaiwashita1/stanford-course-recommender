@@ -54,11 +54,12 @@ export async function saveMajorSettings(settings: MajorSettings): Promise<void> 
 /** The student's sheet, entries and edits: what requirement checks and badges need. */
 export async function getMajorContext(): Promise<MajorContext & { hasCourses: boolean; settings: MajorSettings & { saved: boolean } }> {
   const [settings, myCourses, planned] = await Promise.all([getMajorSettings(), getMyCourses(), getMyPlan()]);
-  const ids = [...new Set([...myCourses.map((c) => c.courseId), ...planned.map((p) => p.courseId)])];
+  const scheduled = planned.filter((p) => p.inSchedule); // saved-for-later courses don't count on the sheet
+  const ids = [...new Set([...myCourses.map((c) => c.courseId), ...scheduled.map((p) => p.courseId)])];
   const catalog = await getCoursesByIds(ids);
   const { entries, overrides } = buildEntries({
     myCourses,
-    planned,
+    planned: scheduled,
     catalog,
     custom: settings.customEntries,
     placements: settings.placements,

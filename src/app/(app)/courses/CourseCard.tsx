@@ -48,7 +48,7 @@ export function CourseCard({
         </p>
       )}
 
-      {impact && !annotated.alreadyTaken && !annotated.plannedTerm && (
+      {impact && !annotated.alreadyTaken && !annotated.plannedTerm && !annotated.savedTerm && (
         <p className="text-sm">
           <span
             className={`mr-2 rounded px-1.5 py-0.5 text-xs font-medium ${impact.helps ? "bg-purple-100 text-purple-900" : "bg-gray-100 text-gray-600"}`}
@@ -88,7 +88,7 @@ export function CourseCard({
       )}
 
       {!annotated.alreadyTaken && (
-        <AddToPlan courseId={course.id} options={annotated.options} plannedTerm={annotated.plannedTerm} />
+        <AddToPlan courseId={course.id} options={annotated.options} plannedTerm={annotated.plannedTerm} savedTerm={annotated.savedTerm} />
       )}
 
       <details className="text-sm text-gray-700">
