@@ -1,8 +1,24 @@
 "use client";
 
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  pointerWithin,
+  rectIntersection,
+  TouchSensor,
+  type CollisionDetection,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import { useState, useTransition } from "react";
-import type { SectionView, SheetProgress, SlotView } from "@/lib/major/progress";
 import { EXTERNAL_LIST_SOURCES } from "@/lib/major/external-lists";
+import type { SectionView, SheetProgress, SlotView } from "@/lib/major/progress";
 import { TRACK_OPTIONS } from "@/lib/major/sheets/tracks";
 import type { SheetEntry } from "@/lib/major/types";
 import { addCustomEntry, deleteCustomEntry, placeEntry, resetSheet, setTrack, type MajorActionResult } from "./actions";
@@ -14,98 +30,149 @@ const CHIP: Record<SheetEntry["status"], string> = {
   custom: "border-purple-300 bg-purple-50 text-purple-900",
 };
 const TAG_LABEL = { ap: "AP credit", transfer: "Transfer", petition: "Petition", humanities: "Humanities" } as const;
-const DRAG_TYPE = "text/x-course-key";
+const NOT_COUNTED = "not-counted";
+
+// Drop where the pointer is; fall back to overlap (e.g. keyboard dragging has no pointer).
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : rectIntersection(args);
+};
 
 type Run = (fn: () => Promise<MajorActionResult>) => void;
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function MajorSheet({ progress }: { progress: SheetProgress }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<SheetEntry | null>(null);
   const run: Run = (fn) =>
     start(async () => {
       const r = await fn();
       setError(r.ok ? null : (r.message ?? "Something went wrong."));
     });
 
-  const allSlots = progress.sections.flatMap((s) => s.slots.map((x) => ({ section: s.section.title, slot: x.slot })));
+  // Mouse: drag after moving 5px. Touch: press and hold briefly, so normal scrolling still works.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  const entryByKey = new Map<string, SheetEntry>();
+  for (const s of progress.sections) for (const x of s.slots) if (x.entry && !x.cover) entryByKey.set(x.entry.key, x.entry);
+  for (const e of [...progress.unplaced, ...progress.excluded]) entryByKey.set(e.key, e);
+  const slotOf = new Map<string, string>();
+  for (const s of progress.sections) for (const x of s.slots) if (x.entry && !x.cover) slotOf.set(x.entry.key, x.slot.id);
+
+  function onDragStart(ev: DragStartEvent) {
+    setDragging(entryByKey.get(String(ev.active.id)) ?? null);
+  }
+  function onDragEnd(ev: DragEndEvent) {
+    setDragging(null);
+    const key = String(ev.active.id);
+    const target = ev.over ? String(ev.over.id) : null;
+    if (!target || target === slotOf.get(key)) return;
+    if (target === NOT_COUNTED) {
+      if (key.startsWith("custom:")) setError("To remove AP/transfer/petition credit, use its Delete button.");
+      else if (slotOf.has(key)) run(() => placeEntry(key, "excluded"));
+      return;
+    }
+    run(() => placeEntry(key, target));
+  }
+
   const doneSections = progress.sections.filter((s) => s.complete).length;
 
   return (
-    <div className={`space-y-4 ${pending ? "opacity-70" : ""}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <label className="flex items-center gap-2 text-sm">
-          <span className="font-medium">Track</span>
-          <select
-            value={progress.sheet.track}
-            onChange={(e) => run(() => setTrack(e.target.value))}
-            className="rounded-md border border-gray-300 px-2 py-1"
-          >
-            {TRACK_OPTIONS.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+    <DndContext
+      id="major-sheet" // stable id so server and browser render the same accessibility attributes
+      sensors={sensors}
+      collisionDetection={collision}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setDragging(null)}
+    >
+      <div className={`space-y-4 ${pending ? "opacity-70" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="font-medium">Track</span>
+            <select
+              value={progress.sheet.track}
+              onChange={(e) => run(() => setTrack(e.target.value))}
+              className="rounded-md border border-gray-300 px-2 py-1"
+            >
+              {TRACK_OPTIONS.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </label>
+          <div className="text-sm text-gray-700">
+            {doneSections} of {progress.sections.length} sections complete
+            {progress.complete ? " · ✓ all requirements met" : progress.completeWithPlan ? " · ✓ complete with your plan" : ""}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => window.print()} className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-50">
+              Print / Save PDF
+            </button>
+            <button
+              onClick={() => confirm("Undo your manual moves on this track's sheet? Custom entries are kept.") && run(() => resetSheet(progress.sheet.track))}
+              className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-50"
+            >
+              Reset my edits
+            </button>
+          </div>
+        </div>
+
+        <Legend />
+        {error && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+        {progress.warnings.map((w) => (
+          <p key={w} className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">⚠ {w}</p>
+        ))}
+
+        {progress.sections.map((s) => (
+          <Section key={s.section.id} view={s} run={run} />
+        ))}
+
+        <section className="rounded-xl border border-gray-200 bg-white p-4">
+          <h2 className="font-semibold">Totals</h2>
+          <ul className="mt-2 space-y-1 text-sm">
+            {progress.totals.map((t) => (
+              <li key={t.label} className="flex justify-between gap-3">
+                <span>{t.label}</span>
+                <span className={t.done >= t.minUnits ? "text-green-700" : "text-gray-700"}>
+                  {fmt(t.done)}{t.withPlan > t.done ? ` (+${fmt(t.withPlan - t.done)} planned)` : ""} / {t.minUnits} units
+                </span>
+              </li>
             ))}
-          </select>
-        </label>
-        <div className="text-sm text-gray-700">
-          {doneSections} of {progress.sections.length} sections complete
-          {progress.complete ? " · ✓ all requirements met" : progress.completeWithPlan ? " · ✓ complete with your plan" : ""}
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => window.print()} className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-50">
-            Print / Save PDF
-          </button>
-          <button
-            onClick={() => confirm("Undo your manual moves on this track's sheet? Custom entries are kept.") && run(() => resetSheet(progress.sheet.track))}
-            className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-50"
-          >
-            Reset my edits
-          </button>
-        </div>
+          </ul>
+        </section>
+
+        <NotCounted progress={progress} run={run} />
       </div>
 
-      <Legend />
-      {error && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{error}</p>}
-      {progress.warnings.map((w) => (
-        <p key={w} className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">⚠ {w}</p>
-      ))}
-
-      {progress.sections.map((s) => (
-        <Section key={s.section.id} view={s} allSlots={allSlots} run={run} />
-      ))}
-
-      <section className="rounded-xl border border-gray-200 bg-white p-4">
-        <h2 className="font-semibold">Totals</h2>
-        <ul className="mt-2 space-y-1 text-sm">
-          {progress.totals.map((t) => (
-            <li key={t.label} className="flex justify-between gap-3">
-              <span>{t.label}</span>
-              <span className={t.done >= t.minUnits ? "text-green-700" : "text-gray-700"}>
-                {fmt(t.done)}{t.withPlan > t.done ? ` (+${fmt(t.withPlan - t.done)} planned)` : ""} / {t.minUnits} units
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <NotCounted progress={progress} allSlots={allSlots} run={run} />
-    </div>
+      <DragOverlay dropAnimation={null}>
+        {dragging ? (
+          <span className={`inline-block cursor-grabbing rounded border px-2 py-0.5 text-sm shadow-lg ${CHIP[dragging.status]}`}>
+            {dragging.courseId ?? dragging.label}
+          </span>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }
 
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-
 function Legend() {
   return (
-    <div className="flex flex-wrap gap-2 text-xs text-gray-600">
+    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
       <span className={`rounded border px-1.5 py-0.5 ${CHIP.completed}`}>Completed</span>
       <span className={`rounded border px-1.5 py-0.5 ${CHIP.in_progress}`}>In progress</span>
       <span className={`rounded border px-1.5 py-0.5 ${CHIP.planned}`}>Planned</span>
       <span className={`rounded border px-1.5 py-0.5 ${CHIP.custom}`}>AP / transfer / petition</span>
-      <span className="hidden sm:inline">· Drag courses between slots, or use each course&apos;s menu.</span>
+      <span>· Drag a course onto another slot, or onto &quot;Not counted&quot; to remove it. On a phone, press and hold to drag.</span>
     </div>
   );
 }
 
-function Section({ view, allSlots, run }: { view: SectionView; allSlots: SlotList; run: Run }) {
+function Section({ view, run }: { view: SectionView; run: Run }) {
   const { section, done, withPlan } = view;
   const goal = section.minUnits;
   const pct = (n: number) => (goal ? Math.min(100, (n / goal) * 100) : 0);
@@ -133,13 +200,7 @@ function Section({ view, allSlots, run }: { view: SectionView; allSlots: SlotLis
       </header>
       <ul className="divide-y divide-gray-100">
         {view.slots.map((s) => (
-          <Slot
-            key={s.slot.id}
-            view={s}
-            allSlots={allSlots}
-            run={run}
-            siblings={view.slots.filter((x) => x.slot.id !== s.slot.id && !x.entry && !x.slot.optional)}
-          />
+          <Slot key={s.slot.id} view={s} run={run} siblings={view.slots.filter((x) => x.slot.id !== s.slot.id && !x.entry && !x.slot.optional)} />
         ))}
       </ul>
       {(view.warnings.length > 0 || section.notes?.length) && (
@@ -171,29 +232,16 @@ function Remaining({ view }: { view: SectionView }) {
   return parts.length ? <p className="text-xs text-gray-600">Still needed: {parts.join(" · ")}</p> : null;
 }
 
-type SlotList = { section: string; slot: SlotView["slot"] }[];
-
-function Slot({ view, allSlots, run, siblings }: { view: SlotView; allSlots: SlotList; run: Run; siblings: SlotView[] }) {
-  const [over, setOver] = useState(false);
+function Slot({ view, run, siblings }: { view: SlotView; run: Run; siblings: SlotView[] }) {
   const [adding, setAdding] = useState(false);
+  const { setNodeRef, isOver, active } = useDroppable({ id: view.slot.id });
   const e = view.entry;
+  const highlight = isOver && active && active.id !== e?.key;
   return (
     <li
+      ref={setNodeRef}
       data-slot-id={view.slot.id}
-      onDragOver={(ev) => {
-        if (ev.dataTransfer.types.includes(DRAG_TYPE)) {
-          ev.preventDefault();
-          setOver(true);
-        }
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(ev) => {
-        ev.preventDefault();
-        setOver(false);
-        const key = ev.dataTransfer.getData(DRAG_TYPE);
-        if (key) run(() => placeEntry(key, view.slot.id));
-      }}
-      className={`px-4 py-2.5 ${over ? "bg-blue-50 ring-2 ring-inset ring-blue-300" : ""}`}
+      className={`px-4 py-2.5 transition-colors ${highlight ? "bg-blue-50 ring-2 ring-inset ring-blue-300" : active ? "bg-gray-50/60" : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-gray-700">
@@ -209,21 +257,31 @@ function Slot({ view, allSlots, run, siblings }: { view: SlotView; allSlots: Slo
         {e && view.cover ? (
           <span className={`rounded border px-2 py-0.5 text-xs ${CHIP.custom}`}>Covered by {e.label}</span>
         ) : e ? (
-          <Chip entry={e} units={view.countedUnits} pinned={view.how === "pinned"} allSlots={allSlots} run={run} />
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Chip entry={e} units={view.countedUnits} pinned={view.how === "pinned"} />
+            {view.how === "pinned" && e.status !== "custom" && (
+              <button onClick={() => run(() => placeEntry(e.key, null))} className="text-xs text-gray-500 hover:text-gray-900" title="Let the app place it">
+                Auto
+              </button>
+            )}
+            {e.status === "custom" ? (
+              <button onClick={() => run(() => deleteCustomEntry(e.key.replace("custom:", "")))} className="text-xs text-gray-500 hover:text-red-700">
+                Delete
+              </button>
+            ) : (
+              <button onClick={() => run(() => placeEntry(e.key, "excluded"))} className="text-xs text-gray-500 hover:text-red-700" title="Don't count this course on the sheet">
+                Remove
+              </button>
+            )}
+          </span>
         ) : (
           <button onClick={() => setAdding((a) => !a)} className="text-xs text-gray-400 hover:text-[#8C1515]">
-            {adding ? "Cancel" : "Empty · + AP / transfer / petition"}
+            {adding ? "Cancel" : active ? "Drop here" : "Empty · + AP / transfer / petition"}
           </button>
         )}
       </div>
       {adding && !e && (
-        <CustomForm
-          slotId={view.slot.id}
-          humanities={Boolean(view.slot.humanitiesAllowed)}
-          siblings={siblings}
-          run={run}
-          onDone={() => setAdding(false)}
-        />
+        <CustomForm slotId={view.slot.id} humanities={Boolean(view.slot.humanitiesAllowed)} siblings={siblings} run={run} onDone={() => setAdding(false)} />
       )}
       {view.warnings.map((w) => (
         <p key={w} className="mt-1 text-xs text-amber-800">⚠ {w}</p>
@@ -232,18 +290,20 @@ function Slot({ view, allSlots, run, siblings }: { view: SlotView; allSlots: Slo
   );
 }
 
-function Chip({ entry, units, pinned, allSlots, run }: { entry: SheetEntry; units: number | null; pinned: boolean; allSlots: SlotList; run: Run }) {
+function Chip({ entry, units, pinned, struck = false }: { entry: SheetEntry; units?: number | null; pinned?: boolean; struck?: boolean }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: entry.key });
   const custom = entry.status === "custom";
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      <span
-        draggable
-        onDragStart={(ev) => ev.dataTransfer.setData(DRAG_TYPE, entry.key)}
-        data-entry-key={entry.key}
-        title="Drag to another slot"
-        className={`cursor-grab rounded border px-2 py-0.5 text-sm ${CHIP[entry.status]}`}
-      >
-        {entry.label}
+    <span
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      data-entry-key={entry.key}
+      title="Drag to another slot"
+      className={`cursor-grab touch-manipulation select-none rounded border px-2 py-0.5 text-sm ${CHIP[entry.status]} ${isDragging ? "opacity-30" : ""} ${struck ? "line-through opacity-60" : ""}`}
+    >
+      {units === undefined ? (entry.courseId ?? entry.label) : entry.label}
+      {units !== undefined && (
         <span className="ml-1 text-xs opacity-70">
           {units !== null ? `${fmt(units)}u` : "?u"}
           {entry.status === "planned" && entry.term ? ` · ${entry.term}` : ""}
@@ -251,44 +311,10 @@ function Chip({ entry, units, pinned, allSlots, run }: { entry: SheetEntry; unit
           {custom && entry.tag ? ` · ${TAG_LABEL[entry.tag]}` : ""}
           {pinned && !custom ? " · moved by you" : ""}
         </span>
-      </span>
-      <MoveMenu entry={entry} allSlots={allSlots} run={run} />
-      {pinned && !custom && (
-        <button onClick={() => run(() => placeEntry(entry.key, null))} className="text-xs text-gray-500 hover:text-gray-900" title="Let the app place it">
-          Auto
-        </button>
       )}
-      {custom ? (
-        <button onClick={() => run(() => deleteCustomEntry(entry.key.replace("custom:", "")))} className="text-xs text-gray-500 hover:text-red-700">
-          Delete
-        </button>
-      ) : (
-        <button onClick={() => run(() => placeEntry(entry.key, "excluded"))} className="text-xs text-gray-500 hover:text-red-700" title="Don't count this course on the sheet">
-          Remove
-        </button>
-      )}
+      {units === undefined && entry.letterGrade === false && <span className="ml-1 text-xs">S/CR</span>}
+      {units === undefined && entry.status === "planned" && <span className="ml-1 text-xs">planned</span>}
     </span>
-  );
-}
-
-function MoveMenu({ entry, allSlots, run, label = "Move…" }: { entry: SheetEntry; allSlots: SlotList; run: Run; label?: string }) {
-  const sections = [...new Set(allSlots.map((s) => s.section))];
-  return (
-    <select
-      value=""
-      onChange={(ev) => ev.target.value && run(() => placeEntry(entry.key, ev.target.value))}
-      className="max-w-[7rem] rounded border border-gray-300 px-1 py-0.5 text-xs text-gray-600"
-      aria-label={`Move ${entry.label}`}
-    >
-      <option value="">{label}</option>
-      {sections.map((sec) => (
-        <optgroup key={sec} label={sec}>
-          {allSlots.filter((s) => s.section === sec).map((s) => (
-            <option key={s.slot.id} value={s.slot.id}>{s.slot.label}</option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
   );
 }
 
@@ -350,46 +376,28 @@ function CustomForm({
   );
 }
 
-function NotCounted({ progress, allSlots, run }: { progress: SheetProgress; allSlots: SlotList; run: Run }) {
-  const [over, setOver] = useState(false);
+function NotCounted({ progress, run }: { progress: SheetProgress; run: Run }) {
+  const { setNodeRef, isOver, active } = useDroppable({ id: NOT_COUNTED });
   const items = [...progress.unplaced.map((e) => ({ e, removed: false })), ...progress.excluded.map((e) => ({ e, removed: true }))];
   return (
     <section
-      onDragOver={(ev) => {
-        if (ev.dataTransfer.types.includes(DRAG_TYPE)) {
-          ev.preventDefault();
-          setOver(true);
-        }
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(ev) => {
-        ev.preventDefault();
-        setOver(false);
-        const key = ev.dataTransfer.getData(DRAG_TYPE);
-        if (key && !key.startsWith("custom:")) run(() => placeEntry(key, "excluded"));
-      }}
-      className={`rounded-xl border border-dashed border-gray-300 bg-white p-4 ${over ? "ring-2 ring-blue-300" : ""}`}
+      ref={setNodeRef}
+      data-drop="not-counted"
+      className={`rounded-xl border border-dashed bg-white p-4 transition-colors ${isOver && active ? "border-red-300 bg-red-50" : "border-gray-300"}`}
     >
       <h2 className="font-semibold">Not counted on this sheet ({items.length})</h2>
-      <p className="text-xs text-gray-500">Courses that don&apos;t fit an open slot, that were taken S/CR, or that you removed. Drag one into a slot to use it anyway.</p>
+      <p className="text-xs text-gray-500">
+        Courses that don&apos;t fit an open slot, were taken S/CR, or that you removed. Drag one into a slot to use it anyway, or drag a
+        course here to take it off the sheet.
+      </p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {items.map(({ e, removed }) => (
           <li key={e.key} className="flex items-center gap-1">
-            <span
-              draggable
-              onDragStart={(ev) => ev.dataTransfer.setData(DRAG_TYPE, e.key)}
-              data-entry-key={e.key}
-              className={`cursor-grab rounded border px-2 py-0.5 text-sm ${CHIP[e.status]} ${removed ? "line-through opacity-60" : ""}`}
-              title={e.letterGrade === false ? "Taken S/CR: the program sheet requires a letter grade" : undefined}
-            >
-              {e.courseId ?? e.label}
-              {e.letterGrade === false && <span className="ml-1 text-xs">S/CR</span>}
-              {e.status === "planned" && <span className="ml-1 text-xs">planned</span>}
-            </span>
-            {removed && e.status !== "custom" ? (
-              <button onClick={() => run(() => placeEntry(e.key, null))} className="text-xs text-gray-500 hover:text-gray-900">Restore</button>
-            ) : (
-              <MoveMenu entry={e} allSlots={allSlots} run={run} label="Place…" />
+            <Chip entry={e} struck={removed} />
+            {removed && e.status !== "custom" && (
+              <button onClick={() => run(() => placeEntry(e.key, null))} className="text-xs text-gray-500 hover:text-gray-900">
+                Restore
+              </button>
             )}
           </li>
         ))}
