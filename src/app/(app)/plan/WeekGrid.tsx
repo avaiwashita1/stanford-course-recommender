@@ -1,15 +1,15 @@
 // A small Mon–Fri calendar for one quarter's planned courses.
 import { toMinutes } from "@/lib/catalog/time";
 import type { Day } from "@/lib/catalog/types";
+import type { CourseColor } from "@/lib/plan/colors";
 import type { PlannedEntry } from "@/lib/plan/types";
 
 const DAYS: Day[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const COLORS = ["bg-red-100 border-red-300", "bg-blue-100 border-blue-300", "bg-green-100 border-green-300", "bg-amber-100 border-amber-300", "bg-purple-100 border-purple-300", "bg-teal-100 border-teal-300"];
 
-export function WeekGrid({ entries }: { entries: PlannedEntry[] }) {
-  const blocks = entries.flatMap((e, i) =>
+export function WeekGrid({ entries, colors }: { entries: PlannedEntry[]; colors: Map<string, CourseColor> }) {
+  const blocks = entries.flatMap((e) =>
     e.meetings.flatMap((m) =>
-      m.start && m.end ? m.days.filter((d) => DAYS.includes(d)).map((d) => ({ e, d, start: toMinutes(m.start!), end: toMinutes(m.end!), color: COLORS[i % COLORS.length] })) : [],
+      m.start && m.end ? m.days.filter((d) => DAYS.includes(d)).map((d) => ({ e, d, start: toMinutes(m.start!), end: toMinutes(m.end!), color: colors.get(e.courseId)?.block ?? "bg-gray-100 border-gray-300" })) : [],
     ),
   );
   if (blocks.length === 0) return null;

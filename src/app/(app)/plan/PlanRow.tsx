@@ -9,11 +9,14 @@ export function PlanRow({
   title,
   details,
   inSchedule,
+  swatch,
 }: {
   courseId: string;
   title: string;
   details: string;
   inSchedule: boolean;
+  /** Colour class matching this course's block in the calendar. */
+  swatch: string;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +37,10 @@ export function PlanRow({
                 setError(r.ok ? null : r.message);
               });
             }}
+          />
+          <span
+            aria-hidden
+            className={`mt-1 h-4 w-1.5 shrink-0 rounded-full ${inSchedule ? swatch : "bg-gray-200"}`}
           />
           <span className={inSchedule ? "" : "text-gray-500"}>
             <span className={`font-medium ${inSchedule ? "text-[#8C1515]" : ""}`}>{courseId}</span> · {title}
