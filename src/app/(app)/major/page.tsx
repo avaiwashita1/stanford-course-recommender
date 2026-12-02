@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { getMajorProgress } from "@/lib/major/repository";
 import { MajorSheet } from "./MajorSheet";
+import { PrintSheet } from "./PrintSheet";
 
 export default async function MajorPage() {
   const { progress, hasCourses } = await getMajorProgress();
   return (
-    <div className="space-y-4">
+    <>
+    <div className="space-y-4 print:hidden">
       <div>
         <h1 className="text-2xl font-semibold">My major · Computer Science</h1>
         <p className="text-gray-600">
@@ -20,5 +22,10 @@ export default async function MajorPage() {
       )}
       <MajorSheet progress={progress} />
     </div>
+    <PrintSheet
+      progress={progress}
+      generatedOn={new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Los_Angeles" })}
+    />
+    </>
   );
 }
