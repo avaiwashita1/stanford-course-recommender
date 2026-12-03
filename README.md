@@ -1,138 +1,173 @@
 # Stanford Course Recommender
 
-Personalized, prerequisite-checked Stanford course recommendations and a conflict-free quarter planner.
+**Live site:** https://stanford-course-recommender.vercel.app (use "Continue as guest", no account needed)
 
-**Stack:** Next.js (TypeScript, App Router) · Supabase (Postgres + email/Google sign-in) · Vercel (hosting) · Claude via the Hopscotch API (interest matching and explanations).
+Picking courses at Stanford means checking several things at once, each in a different place:
 
-**Design rule:** hard constraints (prerequisites, time conflicts, units, days) are checked by plain, tested code. AI is used only for interest matching and explanations, and for a one-time conversion of catalog prerequisite text into structured rules.
+1. **Can I take it?** Prerequisites are free text in ExploreCourses, checked by hand.
+2. **Does it count?** Major and degree requirements live on PDF program sheets.
+3. **Does it fit?** Meeting times have to fit around the rest of your schedule.
+4. **Do I want it?** You have to find courses you actually care about among 9,000+.
 
-## Status
+This app brings all four into one tool. Describe what you want to learn in plain English, and you get only courses you can take, that fit your schedule and count toward your major. Each one comes with a short reason why it fits.
 
-| Step | What | Status |
-|---|---|---|
-| 0 | Project setup + sign-in (email code; Google optional) | ✅ |
-| 1 | Catalog sync (ExploreCourses) + search with unit/day/quarter filters | ✅ code done; load data into Supabase (below) |
-| 2 | Transcript upload (parsed in the browser) + editable course list | ✅ run `0003_completed_courses.sql` |
-| 3 | Prerequisite parsing + eligibility checker | ✅ run `0004_prereq_rules.sql`, then `npm run parse-prereqs -- --upload` |
-| 4 | AI recommendations with explanations | ✅ needs `HOPSCOTCH_API_KEY` in production |
-| 5 | Planner + conflict-free recommendations + daily limit | ✅ run `0005_plan_and_limits.sql`; deploy below |
+Built for CS 193T: Thinking with AI. It covers undergraduates and the 2026–27 academic year; major tracking is for the CS major (all nine tracks).
 
-## Local setup
+---
+
+## Features
+
+| Page | What it does |
+|---|---|
+| **Recommendations** | Type your interests, pick filters (quarter, meeting days, units, "only courses that count toward my CS requirements") and get up to 10 courses with a "Why it fits" explanation. |
+| **My courses** | Upload your unofficial transcript (PDF) or add courses by hand. These count toward prerequisites and are never recommended again. |
+| **Search courses** | Search the whole catalog, with an "Only courses I can take" filter and prerequisite status on every course. |
+| **My plan** | A quarter-by-quarter planner with a weekly calendar. Save courses without committing, tick them into your schedule, and time clashes are blocked. Each quarter tab shows its unit total, and each course keeps one colour in the list and the calendar. |
+| **My major** | An editable digital version of the CS program sheet for your track. Your courses are placed into requirement slots automatically. You can drag them between slots, add AP, transfer or petition credit, see warnings for exceptions, and print the sheet as a PDF. |
+
+Courses you plan for an earlier quarter count toward prerequisites in later quarters. For example, CS 106B in Autumn makes CS 107 eligible in Winter. Only courses ticked into your schedule count toward My major and prerequisites; saved ones don't.
+
+---
+
+## How a recommendation is made
+
+The design rule is **code for the rules, AI for the fuzzy parts.** Anything a student can't negotiate is exact, unit-tested code: prerequisites, time conflicts, units and requirement matching. AI (Claude Sonnet) only matches interests, writes explanations, and reads prerequisite text once.
+
+Here is one real query traced through the pipeline (`src/lib/recommend/pipeline.ts`). The student is a sophomore on the AI track who has taken CS 106A, CS 106B, CS 103, CS 107, CS 109, MATH 19, MATH 20, MATH 21, MATH 51 and PHYSICS 41.
+
+| Step | Done by | What happens | In the example |
+|---|---|---|---|
+| 1. Your courses | Code | The transcript is read **in your browser**. Only course codes, quarters and units are saved, never grades. | The 10 courses above. |
+| 2. Interests → search phrases | AI | Claude turns the interests text into search phrases. | *"I'm interested in AI for healthcare and robotics. I'd like something hands-on with a final project, not too theory-heavy."* with Winter ticked became 12 phrases, including *artificial intelligence, healthcare ai, medical imaging, robotics, computer vision, human robot interaction…* |
+| 3. Search | Code | Postgres full-text search over the 9,024 courses in the 2026–27 catalog, within the filters. | 134 Winter courses match at least one phrase. |
+| 4. Filter | Code | Drops courses you've taken or can't take yet (prerequisites, time clashes, units, days). | 7 removed: MATH 51 and CS 109 (already taken); BMDS 271 *Foundation Models for Healthcare* (needs CS 229, CS 231N or CS 224N); AA 229 (needs CS 221 or CS 238); CS 121 (needs PWR 1 and 2); and 2 more. That leaves 127 eligible, and the 60 best text matches go to Claude. |
+| 5. Rank and explain | AI + code | Claude picks the top 10 and writes "Why it fits". Code then throws out any pick that wasn't in the eligible list. | Top pick: SYMSYS 161A *Building Frontier Healthcare AI Applications*. |
+
+![Recommendation form with interests and filters](docs/screenshots/recommend-form.jpg)
+![Recommendation result with "Why it fits"](docs/screenshots/recommend-results.jpg)
+
+Only the interests text and public catalog data go to the AI, never your course list. Each request costs roughly 3–5¢ and takes about 20 seconds.
+
+### Prerequisites
+
+Course prerequisites are written as free text ("CS 107 or equivalent; recommended: CS 109"). Claude converted each course's prerequisite text **once** into a structured rule: all of these groups, any one option per group. These rules are cached in `prereqs/rules.json`. Deterministic code then cleans them up and does all checking:
+
+- "Recommended" preparation and corequisites are never enforced.
+- "Or consent of instructor", "or equivalent", knowledge requirements, courses not offered this year and ambiguous text are marked **unclear**. These courses are shown with a "? Check prerequisites" label, never hidden.
+- A course is hidden only when a clear course requirement is missing.
+
+### Major requirements
+
+Each CS track's program sheet is defined as data (`src/lib/major/sheets/`). A matching engine (`src/lib/major/assign.ts`) places courses into slots with no double counting and applies track rules such as "two different areas" and "one concentration". Search and recommendations show where a course would count ("Counts toward your major: Track Requirement B"). They work this out by simulating adding the course to your sheet with the same engine.
+
+![My plan: quarter tabs, saved courses and weekly calendar](docs/screenshots/my-plan.jpg)
+![My major: editable CS program sheet](docs/screenshots/my-major.jpg)
+
+---
+
+## Privacy
+
+- Transcript PDFs are parsed **in your browser**; the file is never uploaded.
+- Only course codes, titles, quarters, units and whether a course was letter-graded are stored. No grades, name or student ID.
+- Your course list is never sent to an AI model.
+- Each student can only read their own data (Supabase Row Level Security).
+- `*.pdf` files are git-ignored, so real transcripts can't be committed by accident.
+
+---
+
+## Tech stack
+
+All on free tiers.
+
+- **Next.js 16** (TypeScript, App Router, Tailwind) hosted on **Vercel**
+- **Supabase**: Postgres with full-text search, and sign-in (email codes and guest mode)
+- **Claude Sonnet** through the Hopscotch API, for search phrases, ranking and explanations, and the one-time prerequisite reading
+- **ExploreCourses** public XML feed for the catalog, re-synced every 3 days by GitHub Actions
+- **Vitest** for unit tests, and **dnd-kit** for drag and drop
+
+---
+
+## Project structure
+
+The files most worth reading:
+
+```
+src/lib/                      All logic. Every hard rule here has unit tests (*.test.ts) next to it.
+  recommend/pipeline.ts         The recommendation pipeline (steps 2–5 above)
+  recommend/ai.ts, prompts.ts   The two Claude calls and their prompts
+  prereqs/evaluate.ts           Checks a student against a prerequisite rule
+  prereqs/normalize.ts          Cleans up AI-parsed rules (corequisites, cross-listings, course families)
+  prereqs/annotate.ts           Per-course eligibility, quarters that fit, and section choices
+  plan/conflicts.ts             Time-conflict detection
+  plan/validate.ts              Checks run before adding or ticking a course in the plan
+  plan/colors.ts                Consistent colour per course
+  major/sheets/                 The 9 CS track program sheets, as data
+  major/assign.ts               Places courses into requirement slots (matching, track rules)
+  major/progress.ts             Per-section progress and exception warnings
+  major/impact.ts               "Counts toward your major" for search and recommendations
+  transcript/                   Unofficial-transcript PDF parser (runs in the browser)
+  catalog/                      Catalog XML parsing, filters, search
+
+src/app/(app)/                Pages
+  recommend/  courses/  plan/  major/  my-courses/
+
+src/app/login/                Sign-in (email code or guest)
+src/proxy.ts                  Runs before every request: refreshes the session, redirects signed-out users
+
+scripts/sync-catalog.ts       Downloads ExploreCourses → data/catalog.json → Supabase
+scripts/parse-prereqs.ts      One-time AI pass over prerequisite text → prereqs/rules.json → Supabase
+prereqs/rules.json            Cached AI prerequisite output (committed, so re-runs only send new text)
+supabase/migrations/          Database tables, run in order in the Supabase SQL Editor
+.github/workflows/            Catalog sync every 3 days (this also keeps Supabase from pausing)
+```
+
+---
+
+## Running it yourself
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the values (see below)
+cp .env.example .env.local   # fill in the values (see below)
 npm run dev                  # http://localhost:3000
-npm test                     # unit tests
 ```
 
-### 1. Supabase (free database + auth)
-1. Create a free account at https://supabase.com and a new project (any region near you; save the database password).
-2. Project Settings → **API Keys**: copy the **Project URL** and the **publishable** key into `.env.local`.
+Before committing, run:
 
-### 2. Email sign-in codes (default)
-Students enter their @stanford.edu email, get a one-time code by email, and type it in. (Codes instead of links: university mail scanners often "pre-click" sign-in links and use them up, and links break when opened in a different browser.)
-
-One-time setup in Supabase → **Authentication → Emails → Templates**. Edit both **Magic Link** and **Confirm signup** so the email shows the code, for example:
-```html
-<h2>Your Course Recommender sign-in code</h2>
-<p>Enter this code on the sign-in page:</p>
-<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-<p>It expires in 1 hour. If you didn't ask for it, ignore this email.</p>
+```bash
+npm test && npx tsc --noEmit && npm run lint
 ```
-Code length (6–10 digits) is set under Authentication → Sign In / Providers → Email → *Email OTP Length*. Also set Site URL and add `https://YOUR-URL/auth/callback` to Redirect URLs (Authentication → URL Configuration); this is only used by Google sign-in.
 
-Supabase's free email service only sends a few emails per hour, which is fine for a demo.
+### Setup steps
 
-### 2b. Google sign-in (optional)
-Use a **personal Gmail account** if your Stanford account can't use Google Cloud.
-1. In https://console.cloud.google.com create a project → **APIs & Services → OAuth consent screen**: choose *External*, fill in app name and your email.
-2. **Credentials → Create credentials → OAuth client ID** → *Web application*.
-   - Authorized redirect URI: `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (shown in Supabase → Authentication → Sign In / Providers → Google).
-3. Copy the Client ID and Client Secret into Supabase → Authentication → Sign In / Providers → **Google**, and enable it.
-4. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` to show the button.
+1. **Supabase:** create a free project at https://supabase.com. Copy the Project URL and the publishable key (Project Settings → API Keys) into `.env.local`. Also add the **secret** key as `SUPABASE_SECRET_KEY`; it's server-only, so never expose it to the browser or commit it.
+2. **Database:** in Supabase → SQL Editor, run each file in `supabase/migrations/` in order (`0001` … `0007`).
+3. **Sign-in:**
+   - **Guest mode:** enable Authentication → Sign In / Providers → *Allow anonymous sign-ins*. Set `ALLOW_GUEST=false` to turn it off.
+   - **Email codes:** edit the *Magic Link* and *Confirm signup* email templates to show `{{ .Token }}` rather than a link. University mail scanners "pre-click" links and use them up.
+   - `ALLOWED_EMAIL_DOMAIN` limits email sign-in to one domain (default `stanford.edu`).
+4. **Catalog:** run `npm run sync-catalog -- --upload` (~30 seconds, ~9,000 courses).
+5. **Prerequisites:** set `HOPSCOTCH_API_KEY`, then run `npm run parse-prereqs -- --upload`. Cached rules are reused, so only new or changed text is sent.
+6. **Recommendations:**
+   - They need `HOPSCOTCH_API_KEY` on the server.
+   - `RECOMMEND_MODEL` defaults to `anthropic/claude-sonnet-5`.
+   - `RECOMMEND_DAILY_LIMIT` caps requests per student (default 20 per 24 hours).
+7. **Deploy:**
+   - Import the repo at https://vercel.com/new and add the same environment variables. Mark the secret ones as server-only.
+   - For the scheduled catalog sync, add the repository secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (GitHub → Settings → Secrets and variables → Actions → Repository secrets).
 
-### 3. Course catalog
-1. Supabase → **SQL Editor** → New query → paste all of `supabase/migrations/0001_catalog.sql` → **Run**. (If you ran an earlier version of that file, also run `0002_catalog_grants.sql`.)
-2. Add `SUPABASE_SECRET_KEY` (Project Settings → API Keys → Secret keys) to `.env.local`. It's server-only: never expose it to the browser or commit it.
-3. Download the catalog and upload it:
-   ```bash
-   npm run sync-catalog -- --upload
-   ```
-   This fetches every department from ExploreCourses (~30 seconds, ~9,000 courses), saves `data/catalog.json`, and upserts it into the `courses` table. Re-run it whenever schedules change.
+**Offline development:** run `npm run sync-catalog` without `--upload`, then set `CATALOG_SOURCE=local` and `DEV_SKIP_AUTH=true` to browse without Supabase. Both only work under `npm run dev`.
 
-### 4. Student course lists
-Supabase → SQL Editor → run `supabase/migrations/0003_completed_courses.sql`. This creates the `completed_courses` table (course codes, titles and quarters only), with Row Level Security so each student sees only their own rows.
+**Google sign-in (optional):** create an OAuth client in Google Cloud (a personal Gmail account works). Add it under Supabase → Authentication → Providers → Google, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
 
-### 5. Prerequisite rules
-1. Supabase → SQL Editor → run `supabase/migrations/0004_prereq_rules.sql`.
-2. `npm run parse-prereqs -- --upload` (needs `HOPSCOTCH_API_KEY` and `data/catalog.json`).
+### Yearly upkeep
 
-How it works: an AI model (Claude Sonnet 5, one time) turns each course's prerequisite sentence into a rule ("all of these groups; any one option per group"). Its raw output is cached in `prereqs/rules.json` (committed), so re-runs only send new or changed text (~$3 for the whole catalog). Deterministic code then cleans the rules up (`src/lib/prereqs/normalize.ts`) and does all checking (`src/lib/prereqs/evaluate.ts`):
-- "recommended" preparation and corequisites are never enforced
-- "or consent of instructor", "or equivalent", knowledge requirements → **unverified** (shown with a label, never hidden)
-- requirements on courses not offered this year, stale rules, and ambiguous text → unverified
-- a course is hidden only when a clear course requirement is missing
+- The Technology in Society (TiS), School of Engineering Science and Engineering Fundamentals lists in `src/lib/major/external-lists.ts` come from ughb.stanford.edu; update them each academic year.
+- If a course's prerequisite text changes, it shows "? Check prerequisites" until you re-run `npm run parse-prereqs -- --upload`.
 
-### 6. Recommendations
-Set `HOPSCOTCH_API_KEY` (server-side only; also in Vercel's environment variables). `RECOMMEND_MODEL` defaults to `anthropic/claude-sonnet-5`.
+---
 
-Pipeline (`src/lib/recommend/pipeline.ts`): AI turns the interests text into search phrases → Postgres full-text search with the student's filters → code drops courses already taken or with missing prerequisites (max 60 left) → AI ranks up to 10 and writes "why it fits" → code discards any pick that isn't in the eligible list. Only the interests text and public catalog data are sent to the AI, never the student's course list. Roughly 3–5¢ and ~20 seconds per request.
+## Limitations and future work
 
-### 7. Planner
-Supabase → SQL Editor → run `supabase/migrations/0005_plan_and_limits.sql`. Students add courses (with a chosen lecture/seminar section) from search or recommendations. Code (`src/lib/plan/`, `src/lib/prereqs/annotate.ts`) then:
-- blocks sections that overlap a planned course in the same quarter (server re-checks on save)
-- counts courses planned in **earlier** quarters toward prerequisites (CS 106B in Autumn → CS 107 eligible in Winter)
-- hides planned and clashing courses from "Only courses I can take" and recommendations
-- limits recommendation requests per student (`RECOMMEND_DAILY_LIMIT`, default 20 per 24 hours)
-
-Not yet handled: discussion/lab sections (only the lecture/seminar time is checked), and sections whose times are TBA (they never count as conflicts).
-
-### Keeping the catalog fresh (and Supabase awake)
-`.github/workflows/sync-catalog.yml` re-runs `npm run sync-catalog -- --upload` every 3 days. Besides picking up newly published class times, this keeps the free Supabase project from pausing after 7 days of inactivity. Add repository secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (GitHub → Settings → Secrets and variables → Actions), then run it once from the Actions tab. Prerequisite rules are not re-parsed automatically: if a course's prerequisite text changes, it shows as "check prerequisites" until you run `npm run parse-prereqs -- --upload`.
-
-### 9. Major requirements (CS)
-Supabase → SQL Editor → run `supabase/migrations/0006_major_progress.sql`. Then re-upload transcripts so saved courses get units.
-
-The **My major** tab is a digital, editable version of the 2026-2027 CS program sheets (all nine tracks, `src/lib/major/sheets/`). Code places courses into slots automatically (`src/lib/major/assign.ts`: max matching, no double counting, track rules like "two different areas" and "one concentration"), and `progress.ts` computes per-section progress and warnings. Students can switch tracks, drag/move/remove courses, and add AP/transfer/petition/humanities credit; edits are saved in `major_progress`. Planned courses are shown in blue and counted separately.
-
-**Print / Save PDF** on My major prints a version laid out like the official program sheet (`src/app/(app)/major/PrintSheet.tsx`); grades, name and SUID are left blank to fill in by hand.
-
-Search and recommendations show where a course would count ("Counts toward your major: Track Requirement B · Depth") and can be filtered to courses that fill remaining requirements. `src/lib/major/impact.ts` answers this by simulating adding the course to the student's sheet with the same engine, so track rules and no-double-counting always apply. The AI ranking step sees this as `countsToward` and may mention it.
-
-The TiS, SoE Science and Engineering Fundamentals lists come from ughb.stanford.edu (2026-27 editions) and live in `src/lib/major/external-lists.ts`, with their source URLs. Update them each academic year.
-
-**Offline development:** after `npm run sync-catalog` (without `--upload`), set `CATALOG_SOURCE=local` and `DEV_SKIP_AUTH=true` in `.env.local` to browse the catalog with `npm run dev` without Supabase. Both settings are ignored in production builds (`DEV_SKIP_AUTH` only works under `npm run dev`).
-
-### 8. Vercel (free hosting)
-Import this GitHub repo at https://vercel.com/new, add the same environment variables, deploy, then add the Vercel URL to Supabase's Redirect URLs.
-
-## Privacy
-- Transcript PDFs are parsed **in your browser**; the file is never uploaded.
-- Only course codes and quarters are stored — no grades, name or student ID.
-- Transcript contents are never sent to an AI model.
-- `*.pdf` files are git-ignored so real transcripts can't be committed by accident.
-
-## Project layout
-```
-src/proxy.ts                 runs before every request: refreshes session, redirects signed-out users
-src/lib/supabase/            Supabase clients for browser, server and proxy
-src/lib/auth/                email-domain check (+ tests)
-src/lib/catalog/             catalog parsing, filters, search (+ tests)
-scripts/sync-catalog.ts      downloads ExploreCourses → data/catalog.json → Supabase
-supabase/migrations/         SQL to paste into the Supabase SQL Editor
-src/lib/transcript/          transcript PDF → course list (runs in the browser) (+ tests)
-src/lib/prereqs/             prerequisite rules: AI prompt, clean-up, eligibility checker (+ tests)
-scripts/parse-prereqs.ts     one-time AI pass over prerequisite text → prereqs/rules.json → Supabase
-src/lib/ai/                  Claude client (via Hopscotch)
-src/lib/recommend/           recommendation pipeline + prompts (+ tests)
-src/app/(app)/recommend/     recommendations page
-src/lib/plan/                time conflicts, plan validation, plan data (+ tests)
-src/app/(app)/plan/          My plan page, Add-to-plan control
-src/lib/major/               CS program sheets, placement engine, progress + warnings (+ tests)
-src/app/(app)/major/         My major tab
-src/app/(app)/courses/       course search page
-src/app/(app)/my-courses/    transcript upload + editable completed-course list
-src/app/login/               sign-in page
-src/app/auth/callback/       where Google redirects back after sign-in
-```
+- Only the lecture or seminar time is checked for clashes, not discussion or lab sections. Sections with times "TBA" never count as conflicts.
+- The program sheet is a planning aid; your official sheet is approved by the CS department.
+- **Planned:** course evaluations (ratings, workload) with the Registrar's permission; more majors and minors, and multi-year plans; Stanford Google sign-in; a user study with CS students.
