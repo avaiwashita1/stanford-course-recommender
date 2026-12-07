@@ -144,7 +144,6 @@ npm test && npx tsc --noEmit && npm run lint
 3. **Sign-in:**
    - **Guest mode:** enable Authentication → Sign In / Providers → *Allow anonymous sign-ins*. Set `ALLOW_GUEST=false` to turn it off.
    - **Email codes:** edit the *Magic Link* and *Confirm signup* email templates to show `{{ .Token }}` rather than a link. University mail scanners "pre-click" links and use them up.
-   - `ALLOWED_EMAIL_DOMAIN` limits email sign-in to one domain (default `stanford.edu`).
 4. **Catalog:** run `npm run sync-catalog -- --upload` (~30 seconds, ~9,000 courses).
 5. **Prerequisites:** set `HOPSCOTCH_API_KEY`, then run `npm run parse-prereqs -- --upload`. Cached rules are reused, so only new or changed text is sent.
 6. **Recommendations:**

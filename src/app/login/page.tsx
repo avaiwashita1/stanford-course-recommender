@@ -2,11 +2,7 @@ import { GoogleSignInButton } from "./GoogleSignInButton";
 import { CodeSignIn } from "./CodeSignIn";
 import { GuestButton } from "./GuestButton";
 
-// ALLOWED_EMAIL_DOMAIN (e.g. "stanford.edu") limits sign-in to one domain; empty allows any email.
-const domain = process.env.ALLOWED_EMAIL_DOMAIN?.trim().toLowerCase() || null;
-
 const ERRORS: Record<string, string> = {
-  domain_not_allowed: domain ? `Please sign in with your @${domain} account.` : "That account isn't allowed.",
   sign_in_failed: "Sign-in failed or the link expired. Please request a sign-in code below.",
   missing_code: "Sign-in was interrupted. Please try again.",
 };
@@ -36,17 +32,17 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <>
             <GuestButton />
             <div className="flex items-center gap-3 text-xs text-gray-400">
-              <div className="h-px flex-1 bg-gray-200" /> or sign in with your {domain === "stanford.edu" ? "Stanford email" : "email"} <div className="h-px flex-1 bg-gray-200" />
+              <div className="h-px flex-1 bg-gray-200" /> or sign in with your email <div className="h-px flex-1 bg-gray-200" />
             </div>
           </>
         )}
-        <CodeSignIn domain={domain} />
+        <CodeSignIn />
         {googleEnabled && (
           <>
             <div className="flex items-center gap-3 text-xs text-gray-400">
               <div className="h-px flex-1 bg-gray-200" /> or <div className="h-px flex-1 bg-gray-200" />
             </div>
-            <GoogleSignInButton domain={domain} />
+            <GoogleSignInButton />
           </>
         )}
       </div>

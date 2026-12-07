@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { isAllowedEmail } from "@/lib/auth/allowed-email";
 import { normalizeCode, normalizeEmail } from "@/lib/auth/code";
 import { createClient } from "@/lib/supabase/server";
 
@@ -9,16 +8,10 @@ export type SignInState =
   | { step: "email"; error?: string; email?: string }
   | { step: "code"; email: string; error?: string; notice?: string };
 
-const domain = () => process.env.ALLOWED_EMAIL_DOMAIN;
-
-// Step 1: email the student a one-time code. The domain is checked *before* sending,
-// so we never email non-Stanford addresses.
+// Step 1: email the student a one-time code. Any email address can sign in.
 export async function sendCode(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const email = normalizeEmail(formData.get("email"));
   if (!email) return { step: "email", error: "Please enter a valid email address." };
-  if (!isAllowedEmail(email, domain())) {
-    return { step: "email", email, error: `Please use your @${domain()} email address.` };
-  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
@@ -41,9 +34,6 @@ export async function verifyCode(_prev: SignInState, formData: FormData): Promis
   const token = normalizeCode(formData.get("code"));
   if (!email) return { step: "email", error: "Please enter your email address." };
   if (!token) return { step: "code", email, error: "Enter the code from the email (digits only)." };
-  if (!isAllowedEmail(email, domain())) {
-    return { step: "email", email, error: `Please use your @${domain()} email address.` };
-  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });

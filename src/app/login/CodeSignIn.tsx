@@ -17,8 +17,7 @@ async function dispatch(prev: SignInState, formData: FormData): Promise<SignInSt
   return sendCode(prev, formData);
 }
 
-/** @param domain the only email domain allowed (e.g. "stanford.edu"), or null for any email */
-export function CodeSignIn({ domain }: { domain: string | null }) {
+export function CodeSignIn() {
   const [state, action, pending] = useActionState<SignInState, FormData>(dispatch, { step: "email" });
   const [email, setEmail] = useState(state.email ?? "");
 
@@ -26,7 +25,7 @@ export function CodeSignIn({ domain }: { domain: string | null }) {
     return (
       <form action={action} className="space-y-3">
         <label className="block text-sm font-medium text-gray-700" htmlFor="email">
-          {domain === "stanford.edu" ? "Stanford email" : domain ? `Your @${domain} email` : "Email"}
+          Email
         </label>
         <input
           id="email"
@@ -34,7 +33,7 @@ export function CodeSignIn({ domain }: { domain: string | null }) {
           type="email"
           required
           autoComplete="email"
-          placeholder={domain === "stanford.edu" ? "sunetid@stanford.edu" : domain ? `you@${domain}` : "you@example.com"}
+          placeholder="you@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={inputClass}

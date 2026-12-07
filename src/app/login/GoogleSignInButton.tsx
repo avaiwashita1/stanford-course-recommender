@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-export function GoogleSignInButton({ domain }: { domain: string | null }) {
+export function GoogleSignInButton() {
   const [loading, setLoading] = useState(false);
 
   async function signIn() {
@@ -13,8 +13,7 @@ export function GoogleSignInButton({ domain }: { domain: string | null }) {
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
-        // Hint Google to show accounts from the allowed domain first. The real check happens on the server.
-        queryParams: domain ? { hd: domain, prompt: "select_account" } : { prompt: "select_account" },
+        queryParams: { prompt: "select_account" },
       },
     });
   }
