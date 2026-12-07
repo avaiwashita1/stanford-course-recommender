@@ -21,8 +21,8 @@ Built for CS 193T: Thinking with AI. It covers undergraduates and the 2026–27 
 |---|---|
 | **Recommendations** | Type your interests, pick filters (quarter, meeting days, units, "only courses that count toward my CS requirements") and get up to 10 courses with a "Why it fits" explanation. |
 | **My courses** | Upload your unofficial transcript (PDF) or add courses by hand. These count toward prerequisites and are never recommended again. |
-| **Search courses** | Search the whole catalog, with an "Only courses I can take" filter and prerequisite status on every course. |
-| **My plan** | A quarter-by-quarter planner with a weekly calendar. Save courses without committing, tick them into your schedule, and time clashes are blocked. Each quarter tab shows its unit total, and each course keeps one colour in the list and the calendar. |
+| **Search courses** | Search the whole catalog, with "Only courses I can take" and "Hide courses that conflict with my schedule" filters, and prerequisite status on every course. |
+| **My plan** | A quarter-by-quarter planner with a weekly calendar. Save courses without committing and tick them into your schedule. Overlapping courses are allowed, so you can keep two options while deciding; they show side by side in the calendar with an "Overlaps" label. Each quarter tab shows its unit total, and each course keeps one colour in the list and the calendar. |
 | **My major** | An editable digital version of the CS program sheet for your track. Your courses are placed into requirement slots automatically. You can drag them between slots, add AP, transfer or petition credit, see warnings for exceptions, and print the sheet as a PDF. |
 
 Courses you plan for an earlier quarter count toward prerequisites in later quarters. For example, CS 106B in Autumn makes CS 107 eligible in Winter. Only courses ticked into your schedule count toward My major and prerequisites; saved ones don't.
@@ -40,7 +40,7 @@ Here is one real query traced through the pipeline (`src/lib/recommend/pipeline.
 | 1. Your courses | Code | The transcript is read **in your browser**. Only course codes, quarters and units are saved, never grades. | The 10 courses above. |
 | 2. Interests → search phrases | AI | Claude turns the interests text into search phrases. | *"I'm interested in AI for healthcare and robotics. I'd like something hands-on with a final project, not too theory-heavy."* with Winter ticked became 12 phrases, including *artificial intelligence, healthcare ai, medical imaging, robotics, computer vision, human robot interaction…* |
 | 3. Search | Code | Postgres full-text search over the 9,024 courses in the 2026–27 catalog, within the filters. | 134 Winter courses match at least one phrase. |
-| 4. Filter | Code | Drops courses you've taken or can't take yet (prerequisites, time clashes, units, days). | 7 removed: MATH 51 and CS 109 (already taken); BMDS 271 *Foundation Models for Healthcare* (needs CS 229, CS 231N or CS 224N); AA 229 (needs CS 221 or CS 238); CS 121 (needs PWR 1 and 2); and 2 more. That leaves 127 eligible, and the 60 best text matches go to Claude. |
+| 4. Filter | Code | Drops courses you've taken or can't take yet (prerequisites, units, days), and courses that clash with your schedule unless you tick "Include courses that conflict with my schedule". | 7 removed: MATH 51 and CS 109 (already taken); BMDS 271 *Foundation Models for Healthcare* (needs CS 229, CS 231N or CS 224N); AA 229 (needs CS 221 or CS 238); CS 121 (needs PWR 1 and 2); and 2 more. That leaves 127 eligible, and the 60 best text matches go to Claude. |
 | 5. Rank and explain | AI + code | Claude picks the top 10 and writes "Why it fits". Code then throws out any pick that wasn't in the eligible list. | Top pick: SYMSYS 161A *Building Frontier Healthcare AI Applications*. |
 
 ![Recommendation form with interests and filters](docs/screenshots/recommend-form.jpg)

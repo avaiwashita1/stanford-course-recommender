@@ -2,9 +2,9 @@ import Link from "next/link";
 import { formatMeeting } from "@/lib/catalog/format";
 import { TERMS, type Term } from "@/lib/catalog/types";
 import { assignColors } from "@/lib/plan/colors";
-import { planConflicts } from "@/lib/plan/conflicts";
 import { getMyPlan } from "@/lib/plan/repository";
 import type { PlannedEntry } from "@/lib/plan/types";
+import { scheduleOverlaps } from "@/lib/plan/validate";
 import { PlanRow } from "./PlanRow";
 import { WeekGrid } from "./WeekGrid";
 
@@ -18,7 +18,6 @@ const total = (entries: PlannedEntry[]) => ({
 export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const plan = await getMyPlan();
   const scheduled = plan.filter((p) => p.inSchedule);
-  const conflicts = planConflicts(scheduled);
 
   // One quarter at a time: ?term=, else the first quarter with something in it.
   const asked = (await searchParams).term;
@@ -45,15 +44,9 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
         <h1 className="text-2xl font-semibold">My plan · 2026–27</h1>
         <p className="text-gray-600">
           Check a course to put it in your schedule; uncheck it to keep it saved for later. Only checked courses appear in the
-          calendar, count on My major and toward prerequisites, and are used to avoid time conflicts.
+          calendar and count on My major and toward prerequisites. Overlapping courses are allowed (handy while you decide) and shown side by side.
         </p>
       </div>
-
-      {conflicts.length > 0 && (
-        <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">
-          Time conflicts (the catalog may have changed): {conflicts.map(([a, b]) => `${a} ↔ ${b}`).join("; ")}.
-        </p>
-      )}
 
       {/* Quarter switcher: arrows plus a tab per quarter showing its scheduled units. */}
       <nav aria-label="Quarter" className="flex items-center gap-2">
@@ -108,6 +101,12 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
           </span>
         </div>
 
+        {on.some((e) => scheduleOverlaps(e, on).length > 0) && (
+          <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">
+            Some courses in your {term} schedule overlap. That&apos;s fine while you decide; they&apos;re shown side by side in the calendar.
+          </p>
+        )}
+
         {entries.length === 0 ? (
           <p className="text-sm text-gray-500">
             Nothing planned for {term} yet. Use <span className="font-medium">+ Add to plan</span> on{" "}
@@ -123,6 +122,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
                 title={e.title}
                 inSchedule={e.inSchedule}
                 swatch={colors.get(e.courseId)?.swatch ?? "bg-gray-200"}
+                overlaps={scheduleOverlaps(e, on)}
                 details={`${e.sectionLabel ? `${e.sectionLabel} · ` : ""}${e.meetings.length ? e.meetings.map(formatMeeting).join(", ") : "Time TBA"} · ${units(e.unitsMin, e.unitsMax)} units`}
               />
             ))}

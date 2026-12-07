@@ -1,13 +1,15 @@
 // Server-side checks before adding a course to the plan (never trust the browser).
+// Time overlaps are allowed: students often keep two clashing courses while deciding
+// (like Oncourse). We only report them so the UI can say so.
 import { TERMS, type Course, type Term } from "@/lib/catalog/types";
 import { conflictingCourses, meetingsOverlap } from "./conflicts";
 import type { PlannedEntry } from "./types";
 
-export type AddCheck = { ok: true } | { ok: false; message: string };
+export type AddCheck = { ok: true; overlaps: string[] } | { ok: false; message: string };
 
 /**
- * @param planned the student's plan; only courses in the schedule are checked for conflicts
- * @param inSchedule whether the course is being added to the schedule (false = just saved, no conflict check)
+ * Validates the quarter and section. When the course goes into the schedule, also lists the
+ * scheduled courses it overlaps (not an error).
  */
 export function checkAddToPlan(
   course: Course | undefined,
@@ -23,25 +25,31 @@ export function checkAddToPlan(
   const primary = course.sections.filter((s) => s.primary && s.term === term);
   if (classId === null) {
     if (primary.length > 0) return { ok: false, message: "Please choose a section." };
-    return { ok: true };
+    return { ok: true, overlaps: [] };
   }
   const section = primary.find((s) => s.classId === classId);
   if (!section) return { ok: false, message: "That section doesn't exist." };
-  if (!inSchedule) return { ok: true };
-  const clashes = conflictingCourses(section, planned.filter((p) => p.inSchedule), course.id);
-  if (clashes.length) return { ok: false, message: `That time conflicts with ${clashes.join(", ")}.` };
-  return { ok: true };
+  const overlaps = inSchedule ? conflictingCourses(section, planned.filter((p) => p.inSchedule), course.id) : [];
+  return { ok: true, overlaps };
 }
 
-/** Can a saved course be turned on in the schedule? (It must not clash with scheduled courses.) */
-export function checkScheduleToggle(entry: PlannedEntry | undefined, planned: PlannedEntry[]): AddCheck {
-  if (!entry) return { ok: false, message: "That course isn't in your plan." };
-  const clashes = planned
+/** Scheduled courses in the same quarter whose meeting times overlap this entry's. */
+export function scheduleOverlaps(entry: PlannedEntry, planned: PlannedEntry[]): string[] {
+  return planned
     .filter((p) => p.inSchedule && p.courseId !== entry.courseId && p.term === entry.term)
     .filter((p) => p.meetings.some((m) => entry.meetings.some((n) => meetingsOverlap(m, n))))
     .map((p) => p.courseId);
-  if (clashes.length) {
-    return { ok: false, message: `${entry.courseId} clashes with ${clashes.join(", ")} in ${entry.term}. Uncheck ${clashes.length === 1 ? "it" : "them"} first.` };
-  }
-  return { ok: true };
+}
+
+/** Can a saved course be put in the schedule? Always, if it's in the plan; overlaps are reported. */
+export function checkScheduleToggle(entry: PlannedEntry | undefined, planned: PlannedEntry[]): AddCheck {
+  if (!entry) return { ok: false, message: "That course isn't in your plan." };
+  return { ok: true, overlaps: scheduleOverlaps(entry, planned) };
+}
+
+/** "It overlaps CS 177." / "It overlaps CS 177 and CS 238." / "" */
+export function overlapNote(overlaps: string[]): string {
+  if (overlaps.length === 0) return "";
+  const list = overlaps.length === 1 ? overlaps[0] : `${overlaps.slice(0, -1).join(", ")} and ${overlaps.at(-1)}`;
+  return ` It overlaps ${list}.`;
 }

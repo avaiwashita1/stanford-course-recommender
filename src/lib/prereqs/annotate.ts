@@ -34,8 +34,10 @@ export interface AnnotatedCourse {
   eligibility: Eligibility;
   explanation: string;
   recommended: string[];
-  /** Quarters where the student is eligible (or unverified) AND some lecture section fits. */
+  /** Quarters where the student is eligible (or unverified) AND some lecture section fits the day filter and doesn't clash with the schedule. */
   viableTerms: Term[];
+  /** Like viableTerms, but a section that clashes with the schedule still counts (students may plan overlapping courses while deciding). */
+  openTerms: Term[];
   /** Quarters where every lecture section clashes with the plan. */
   conflictTerms: Term[];
   /** Per-quarter section choices for adding the course to the plan. */
@@ -88,6 +90,7 @@ export function annotateCourses(
       const free = dayOk.filter((s) => conflictingCourses(s, ctx.planned, plannedEntry?.courseId).length === 0);
       // Courses with no listed lecture section in a term (rare) are judged on eligibility alone.
       const fits = sections.length === 0 ? !options.days?.length : free.length > 0;
+      const fitsIgnoringClashes = sections.length === 0 ? !options.days?.length : dayOk.length > 0;
       const allClash = dayOk.length > 0 && free.length === 0;
       const sectionOptions: SectionOption[] = sections.length
         ? sections.map((s) => ({
@@ -98,7 +101,7 @@ export function annotateCourses(
             fitsDays: !options.days?.length || sectionFitsDays(s, options.days),
           }))
         : [{ classId: null, label: "", schedule: "Time TBA", conflictsWith: [], fitsDays: !options.days?.length }];
-      return { term, result, fits, allClash, sectionOptions };
+      return { term, result, fits, fitsIgnoringClashes, allClash, sectionOptions };
     });
 
     const best = [...perTerm].sort((a, b) => RANK[b.result.status] - RANK[a.result.status])[0];
@@ -113,13 +116,29 @@ export function annotateCourses(
       explanation: explainEligibility(result),
       recommended: stored?.rule.recommended ?? [],
       viableTerms: perTerm.filter((t) => t.fits && t.result.status !== "missing").map((t) => t.term),
+      openTerms: perTerm.filter((t) => t.fitsIgnoringClashes && t.result.status !== "missing").map((t) => t.term),
       conflictTerms: perTerm.filter((t) => t.allClash).map((t) => t.term),
       options: perTerm.map((t) => ({ term: t.term, eligibility: t.result.status, sections: t.sectionOptions })),
     };
   });
 }
 
-/** Courses a student could add: not taken, not already planned or saved, and viable in some quarter. */
-export function canTake(a: AnnotatedCourse): boolean {
-  return !a.alreadyTaken && !a.plannedTerm && !a.savedTerm && a.viableTerms.length > 0;
+export interface CanTakeOptions {
+  /** Count a quarter even if every section clashes with the student's schedule (default false). */
+  allowConflicts?: boolean;
+}
+
+/**
+ * Courses a student could add: not taken, not already planned or saved, prerequisites not missing,
+ * and a section that fits the day filter in some quarter. By default that section must also not
+ * clash with the schedule; with `allowConflicts`, overlapping courses count too.
+ */
+export function canTake(a: AnnotatedCourse, { allowConflicts = false }: CanTakeOptions = {}): boolean {
+  const terms = allowConflicts ? a.openTerms : a.viableTerms;
+  return !a.alreadyTaken && !a.plannedTerm && !a.savedTerm && terms.length > 0;
+}
+
+/** True when, in every quarter considered, every section that fits the day filter overlaps the schedule. */
+export function clashesWithSchedule(a: AnnotatedCourse): boolean {
+  return a.conflictTerms.length > 0 && a.options.every((t) => a.conflictTerms.includes(t.term) || t.sections.every((s) => !s.fitsDays));
 }

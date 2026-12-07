@@ -18,6 +18,8 @@ export interface RecommendInput {
   interests: string;
   filters: CourseFilters;
   student: StudentContext;
+  /** Also recommend courses whose every section overlaps the student's schedule (default false). */
+  allowConflicts?: boolean;
   /** Optional CS major info: where courses would count, and whether to keep only those that help. */
   requirements?: { impacts(courses: Course[]): Map<string, Impact>; fillsOnly: boolean };
 }
@@ -62,7 +64,9 @@ export async function recommend(input: RecommendInput, deps: RecommendDeps): Pro
 
   const found = await deps.searchCandidates(keywords, input.filters);
   const rules = await deps.getRules(found.map((c) => c.id));
-  let eligible = annotateCourses(found, rules, input.student, { terms: input.filters.terms, days: input.filters.days }).filter(canTake);
+  let eligible = annotateCourses(found, rules, input.student, { terms: input.filters.terms, days: input.filters.days }).filter(
+    (a) => canTake(a, { allowConflicts: input.allowConflicts }),
+  );
   const impacts = input.requirements?.impacts(eligible.map((a) => a.course)) ?? new Map<string, Impact>();
   if (input.requirements?.fillsOnly) eligible = eligible.filter((a) => impacts.get(a.course.id)?.helps);
   eligible = eligible.slice(0, MAX_CANDIDATES);

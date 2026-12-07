@@ -83,7 +83,7 @@ export function CourseCard({
 
       {annotated.conflictTerms.length > 0 && !annotated.plannedTerm && (
         <p className="text-xs text-amber-800">
-          Every section clashes with your plan in {annotated.conflictTerms.join(", ")}.
+          Overlaps your schedule in {annotated.conflictTerms.join(", ")}. You can still add it while you decide.
         </p>
       )}
 

@@ -24,7 +24,12 @@ export function SearchForm({ search, trackName }: { search: CourseSearch; trackN
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="canTake" value="1" defaultChecked={search.canTakeOnly} />
-        Only courses I can take (hide ones I&apos;ve taken or planned, am missing prerequisites for, or that clash with my plan)
+        Only courses I can take (hide ones I&apos;ve taken or planned, or am missing prerequisites for)
+      </label>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="noClash" value="1" defaultChecked={search.hideConflicts} />
+        Hide courses that conflict with my schedule
       </label>
 
       {trackName ? (

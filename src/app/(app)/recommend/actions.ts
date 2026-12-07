@@ -18,6 +18,8 @@ export interface RecommendFormValues {
   min: string;
   max: string;
   fills: boolean;
+  /** Include courses that overlap the student's schedule. */
+  conflicts: boolean;
 }
 
 export type RecommendState =
@@ -38,6 +40,7 @@ export async function getRecommendations(_prev: RecommendState, formData: FormDa
     min: String(formData.get("min") ?? ""),
     max: String(formData.get("max") ?? ""),
     fills: formData.get("fills") === "1",
+    conflicts: formData.get("conflicts") === "1",
   };
   if (interests.length < MIN_CHARS) {
     return { status: "error", message: "Tell us a bit more about your interests (a sentence or two).", form };
@@ -65,7 +68,7 @@ export async function getRecommendations(_prev: RecommendState, formData: FormDa
     const [student, major] = await Promise.all([getStudentContext(), getMajorContext()]);
     const requirements = major.trackChosen ? { impacts: (cs: Parameters<typeof courseImpacts>[1]) => courseImpacts(major, cs), fillsOnly: form.fills } : undefined;
     const result = await recommend(
-      { interests, filters: { terms, days, minUnits, maxUnits }, student, requirements },
+      { interests, filters: { terms, days, minUnits, maxUnits }, student, requirements, allowConflicts: form.conflicts },
       { generateKeywords, searchCandidates, getRules: getPrereqRules, rank: rankCandidates },
     );
     return { status: "done", result, form };

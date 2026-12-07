@@ -10,7 +10,7 @@ const UNIT_OPTIONS = [1, 2, 3, 4, 5];
 
 export function RecommendForm({ hasCourses, trackName }: { hasCourses: boolean; trackName: string | null }) {
   const [state, action, pending] = useActionState<RecommendState, FormData>(getRecommendations, { status: "idle" });
-  const form = state.status === "idle" ? { interests: "", terms: [], days: [], min: "", max: "", fills: false } : state.form;
+  const form = state.status === "idle" ? { interests: "", terms: [], days: [], min: "", max: "", fills: false, conflicts: false } : state.form;
 
   return (
     <div className="space-y-5">
@@ -68,12 +68,18 @@ export function RecommendForm({ hasCourses, trackName }: { hasCourses: boolean; 
           </fieldset>
         </div>
 
-        {trackName && (
+        <div className="space-y-1">
+          {trackName && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="fills" value="1" defaultChecked={form.fills} />
+              Only courses that count toward my remaining CS requirements ({trackName} track)
+            </label>
+          )}
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="fills" value="1" defaultChecked={form.fills} />
-            Only courses that count toward my remaining CS requirements ({trackName} track)
+            <input type="checkbox" name="conflicts" value="1" defaultChecked={form.conflicts} />
+            Include courses that conflict with my schedule
           </label>
-        )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button

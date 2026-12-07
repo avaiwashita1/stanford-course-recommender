@@ -2,6 +2,7 @@
 import { toMinutes } from "@/lib/catalog/time";
 import type { Day } from "@/lib/catalog/types";
 import type { CourseColor } from "@/lib/plan/colors";
+import { layoutLanes } from "@/lib/plan/lanes";
 import type { PlannedEntry } from "@/lib/plan/types";
 
 const DAYS: Day[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -33,16 +34,29 @@ export function WeekGrid({ entries, colors }: { entries: PlannedEntry[]; colors:
         {DAYS.map((d) => (
           <div key={d} className="relative border-l border-gray-100" style={{ height: (last - first) * PX }}>
             {hours.map((h) => <div key={h} className="absolute inset-x-0 border-t border-gray-100" style={{ top: (h - first) * PX }} />)}
-            {blocks.filter((b) => b.d === d).map((b, i) => (
-              <div
-                key={i}
-                className={`absolute inset-x-0.5 overflow-hidden rounded border px-1 leading-tight ${b.color}`}
-                style={{ top: (b.start - first) * PX, height: Math.max((b.end - b.start) * PX, 14) }}
-                title={`${b.e.courseId} ${b.e.title}`}
-              >
-                {b.e.courseId}
-              </div>
-            ))}
+            {(() => {
+              // Overlapping courses share the column side by side (students may keep both while deciding).
+              const day = blocks.filter((b) => b.d === d);
+              const lanes = layoutLanes(day);
+              return day.map((b, i) => {
+                const { lane, lanes: n } = lanes[i];
+                return (
+                  <div
+                    key={i}
+                    className={`absolute overflow-hidden truncate rounded border px-1 leading-tight ${b.color} ${n > 1 ? "ring-1 ring-amber-400" : ""}`}
+                    style={{
+                      top: (b.start - first) * PX,
+                      height: Math.max((b.end - b.start) * PX, 14),
+                      left: `calc(${(lane / n) * 100}% + 2px)`,
+                      width: `calc(${100 / n}% - 4px)`,
+                    }}
+                    title={`${b.e.courseId} ${b.e.title}${n > 1 ? " (overlaps another course)" : ""}`}
+                  >
+                    {b.e.courseId}
+                  </div>
+                );
+              });
+            })()}
           </div>
         ))}
       </div>

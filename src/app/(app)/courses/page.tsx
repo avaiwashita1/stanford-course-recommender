@@ -1,6 +1,6 @@
 import { searchCourses } from "@/lib/catalog/repository";
 import { hasAnyCriteria, parseCourseSearch } from "@/lib/catalog/search-params";
-import { annotateCourses, canTake } from "@/lib/prereqs/annotate";
+import { annotateCourses, canTake, clashesWithSchedule } from "@/lib/prereqs/annotate";
 import { getPrereqRules } from "@/lib/prereqs/repository";
 import { courseImpacts } from "@/lib/major/impact";
 import { getMajorContext } from "@/lib/major/repository";
@@ -24,7 +24,9 @@ export default async function CoursesPage({ searchParams }: PageProps<"/courses"
         days: search.days,
       })
     : [];
-  if (search.canTakeOnly) annotated = annotated.filter(canTake);
+  // Overlapping the schedule doesn't make a course untakeable; that's its own checkbox.
+  if (search.canTakeOnly) annotated = annotated.filter((a) => canTake(a, { allowConflicts: true }));
+  if (search.hideConflicts) annotated = annotated.filter((a) => !clashesWithSchedule(a));
   // Requirement badges: for every match when filtering by them, otherwise just the visible page.
   const impacts = major.trackChosen
     ? courseImpacts(major, (search.fillsOnly ? annotated : annotated.slice(0, PAGE_SIZE)).map((a) => a.course))

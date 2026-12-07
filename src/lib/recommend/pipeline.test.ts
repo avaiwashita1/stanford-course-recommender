@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { course } from "@/lib/catalog/test-helpers";
+import { course, meeting } from "@/lib/catalog/test-helpers";
 import type { StoredPrereqRule } from "@/lib/prereqs/schema";
 import { cleanKeywords, recommend, type RecommendDeps } from "./pipeline";
 
@@ -38,6 +38,21 @@ describe("recommend", () => {
     expect(result.recommendations.map((r) => [r.course.id, r.reason])).toEqual([["CS 229", "You like ML."]]);
     expect(result.keywords).toEqual(["machine learning", "systems"]);
     expect(result.candidateCount).toBe(1);
+  });
+
+  it("leaves out courses that overlap the schedule unless asked to include them", async () => {
+    // CS 229 meets Mon/Wed/Fri 10:30 in Autumn (test default); MATH 51 is scheduled at the same time.
+    const math51 = { courseId: "MATH 51", title: "", term: "Autumn" as const, classId: 9, meetings: [meeting()], unitsMin: 5, unitsMax: 5, sectionLabel: "LEC 01", inSchedule: true };
+    const student = { completed: new Set(["CS 106B"]), planned: [math51] };
+    const sentIds = (d: RecommendDeps) => (d.rank as ReturnType<typeof vi.fn>).mock.calls[0]?.[1].map((c: { courseId: string }) => c.courseId) ?? [];
+
+    const off = deps();
+    await recommend({ interests: "ML", filters: {}, student }, off);
+    expect(off.rank).not.toHaveBeenCalled(); // CS 229 clashes; nothing else is eligible
+
+    const on = deps();
+    await recommend({ interests: "ML", filters: {}, student, allowConflicts: true }, on);
+    expect(sentIds(on)).toEqual(["CS 229"]);
   });
 
   it("skips the ranking call when nothing is eligible", async () => {

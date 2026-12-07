@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { course, meeting, section } from "@/lib/catalog/test-helpers";
 import type { PlannedEntry, StudentContext } from "@/lib/plan/types";
-import { annotateCourses, canTake, completedBy } from "./annotate";
+import { annotateCourses, canTake, clashesWithSchedule, completedBy } from "./annotate";
 import type { StoredPrereqRule } from "./schema";
 
 const TEXT = "Prerequisite: CS 106B.";
@@ -45,6 +45,28 @@ describe("annotateCourses", () => {
     const [a] = annotateCourses([cs107], rules, ctx(["CS 106B"], [plannedEntry("MATH 51", "Autumn", [mwf])]));
     expect(a.viableTerms).toEqual(["Winter"]);
     expect(a.conflictTerms).toEqual(["Autumn"]);
+  });
+
+  it("can count clashing quarters when overlaps are allowed", () => {
+    const cs107Autumn = { ...cs107, terms: ["Autumn" as const], sections: cs107.sections.filter((x) => x.term === "Autumn") };
+    const [a] = annotateCourses([cs107Autumn], rules, ctx(["CS 106B"], [plannedEntry("MATH 51", "Autumn", [mwf])]));
+    expect(a.viableTerms).toEqual([]);
+    expect(a.openTerms).toEqual(["Autumn"]);
+    expect(canTake(a)).toBe(false);
+    expect(canTake(a, { allowConflicts: true })).toBe(true);
+    expect(clashesWithSchedule(a)).toBe(true);
+  });
+
+  it("does not call a course clashing when another quarter is free", () => {
+    const [a] = annotateCourses([cs107], rules, ctx(["CS 106B"], [plannedEntry("MATH 51", "Autumn", [mwf])]));
+    expect(clashesWithSchedule(a)).toBe(false);
+    const [b] = annotateCourses([cs107], rules, ctx(["CS 106B"]));
+    expect(clashesWithSchedule(b)).toBe(false);
+  });
+
+  it("allowing overlaps still hides courses with missing prerequisites", () => {
+    const [a] = annotateCourses([cs107], rules, ctx([], [plannedEntry("MATH 51", "Autumn", [mwf])]));
+    expect(canTake(a, { allowConflicts: true })).toBe(false);
   });
 
   it("lists section options per quarter with conflicts", () => {

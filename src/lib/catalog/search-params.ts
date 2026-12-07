@@ -4,8 +4,10 @@ import type { CourseFilters } from "./filters";
 
 export interface CourseSearch extends CourseFilters {
   q: string;
-  /** Hide courses already taken or with missing prerequisites. */
+  /** Hide courses already taken, planned or saved, or with missing prerequisites. */
   canTakeOnly: boolean;
+  /** Hide courses whose every section overlaps the student's schedule. */
+  hideConflicts?: boolean;
   /** Only courses that count toward the student's remaining CS requirements. */
   fillsOnly?: boolean;
 }
@@ -30,6 +32,7 @@ export function parseCourseSearch(params: Params): CourseSearch {
     minUnits: num(params.min),
     maxUnits: num(params.max),
     canTakeOnly: list(params.canTake)[0] === "1",
+    hideConflicts: list(params.noClash)[0] === "1",
     fillsOnly: list(params.fills)[0] === "1",
   };
 }

@@ -97,19 +97,19 @@ export function AddToPlan({
             </p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {t.sections.map((s) => {
-                // Clashes only matter when the course goes into the schedule.
-                const clash = keepInSchedule && s.conflictsWith.length > 0;
+                // Overlaps are allowed (students may keep two courses while deciding); just flag them.
+                const overlap = keepInSchedule && s.conflictsWith.length > 0;
                 return (
                   <button
                     key={`${t.term}-${s.classId}`}
-                    disabled={pending || clash}
+                    disabled={pending}
                     onClick={() => run(() => addToPlan(courseId, t.term, s.classId, keepInSchedule))}
-                    title={clash ? `Conflicts with ${s.conflictsWith.join(", ")}` : keepInSchedule ? "Add to your schedule" : "Save for later"}
-                    className="rounded border border-gray-300 bg-white px-2 py-1 text-left text-xs hover:border-[#8C1515] disabled:cursor-not-allowed disabled:opacity-50"
+                    title={overlap ? `Overlaps ${s.conflictsWith.join(", ")} in your schedule` : keepInSchedule ? "Add to your schedule" : "Save for later"}
+                    className={`rounded border bg-white px-2 py-1 text-left text-xs hover:border-[#8C1515] disabled:cursor-not-allowed disabled:opacity-50 ${overlap ? "border-amber-300" : "border-gray-300"}`}
                   >
                     {s.label && <span className="font-medium">{s.label} · </span>}
                     {s.schedule}
-                    {clash && <span className="text-red-700"> · conflicts with {s.conflictsWith.join(", ")}</span>}
+                    {overlap && <span className="text-amber-700"> · overlaps {s.conflictsWith.join(", ")}</span>}
                   </button>
                 );
               })}

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { normalizeCourseCode } from "@/lib/catalog/code";
 import { getCoursesByIds } from "@/lib/catalog/repository";
 import { deletePlanned, getMyPlan, setInSchedule, upsertPlanned } from "@/lib/plan/repository";
-import { checkAddToPlan, checkScheduleToggle } from "@/lib/plan/validate";
+import { checkAddToPlan, checkScheduleToggle, overlapNote } from "@/lib/plan/validate";
 
 export type PlanActionResult = { ok: boolean; message: string };
 
@@ -20,7 +20,7 @@ export async function addToPlan(courseId: string, term: string, classId: number 
     if (!check.ok) return check;
     await upsertPlanned({ course_id: id, term: term as never, class_id: classId, title: course!.title, in_schedule: schedule });
     revalidatePath("/", "layout");
-    return { ok: true, message: schedule ? `Added ${id} to your ${term} schedule.` : `Saved ${id} for ${term}.` };
+    return { ok: true, message: schedule ? `Added ${id} to your ${term} schedule.${overlapNote(check.overlaps)}` : `Saved ${id} for ${term}.` };
   } catch (err) {
     console.error("addToPlan failed", err);
     return { ok: false, message: "Couldn't update your plan. Please try again." };
@@ -45,14 +45,16 @@ export async function toggleInSchedule(courseId: string, on: boolean): Promise<P
   try {
     const id = normalizeCourseCode(String(courseId));
     if (!id) return { ok: false, message: "Invalid course." };
+    let note = "";
     if (on) {
       const planned = await getMyPlan();
       const check = checkScheduleToggle(planned.find((p) => p.courseId === id), planned);
       if (!check.ok) return check;
+      note = overlapNote(check.overlaps);
     }
     await setInSchedule(id, Boolean(on));
     revalidatePath("/", "layout");
-    return { ok: true, message: on ? `${id} is in your schedule.` : `${id} is saved for later.` };
+    return { ok: true, message: on ? `${id} is in your schedule.${note}` : `${id} is saved for later.` };
   } catch (err) {
     console.error("toggleInSchedule failed", err);
     return { ok: false, message: "Couldn't update your plan. Please try again." };

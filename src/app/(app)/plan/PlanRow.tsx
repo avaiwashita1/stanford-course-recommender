@@ -10,6 +10,7 @@ export function PlanRow({
   details,
   inSchedule,
   swatch,
+  overlaps = [],
 }: {
   courseId: string;
   title: string;
@@ -17,6 +18,8 @@ export function PlanRow({
   inSchedule: boolean;
   /** Colour class matching this course's block in the calendar. */
   swatch: string;
+  /** Scheduled courses in the same quarter this one overlaps (allowed; just shown). */
+  overlaps?: string[];
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +48,11 @@ export function PlanRow({
           <span className={inSchedule ? "" : "text-gray-500"}>
             <span className={`font-medium ${inSchedule ? "text-[#8C1515]" : ""}`}>{courseId}</span> · {title}
             {!inSchedule && <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">Saved</span>}
+            {overlaps.length > 0 && (
+              <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">
+                {inSchedule ? "Overlaps" : "Would overlap"} {overlaps.join(", ")}
+              </span>
+            )}
             <span className="block text-xs text-gray-500">{details}</span>
           </span>
         </label>
