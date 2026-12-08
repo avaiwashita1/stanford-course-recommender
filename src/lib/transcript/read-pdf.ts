@@ -4,9 +4,11 @@ import { pagesToLines, type PageText } from "./layout";
 import { parseTranscriptLines, type TranscriptCourse } from "./parse";
 
 export async function readTranscriptPdf(file: File): Promise<TranscriptCourse[]> {
-  const pdfjs = await import("pdfjs-dist");
+  // The "legacy" build includes fallbacks for very new JavaScript features (e.g. Math.sumPrecise)
+  // that the standard pdf.js 6 build needs, so it also works in Safari and older Chrome/Firefox.
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
+    "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
     import.meta.url,
   ).toString();
 
